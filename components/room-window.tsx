@@ -27,9 +27,9 @@ function Line({
   );
 }
 
-/** The room window. The line being typed is the only animated part, so the timer
-    re-renders a few spans rather than the whole figure. */
-export function RoomWindow({ animatePlayground = true }: { animatePlayground?: boolean }) {
+/** The room window. The line being typed is the only animated part, and the stylesheet
+    does the typing, so nothing here runs a timer. */
+export function RoomWindow() {
   return (
     <figure className="hero-visual" aria-hidden="true">
       <div className="hero-glow" aria-hidden="true" />
@@ -82,8 +82,10 @@ export function RoomWindow({ animatePlayground = true }: { animatePlayground?: b
               n={6}
               badge={<span className="peer-badge peer-mauve">mira</span>}
             >
-              <TypedLine animatePlayground={animatePlayground} />
-              <span className="caret caret-room peer-mauve blink" />
+              <TypedLine />
+              {/* Laid out after the line's full width and stepped back to the column being
+                  typed, so the bar sits on the edge of the reveal without anything measuring. */}
+              <span className="caret caret-room caret-typed peer-mauve blink" />
             </Line>
             <Line n={7}>{"}"}</Line>
           </div>

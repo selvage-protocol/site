@@ -47,11 +47,15 @@ export const metadata: Metadata = {
     url: "/",
     type: "website",
   },
+  // The page is dark and only dark, and it says so before `style.css` arrives: without this
+  // the browser paints its own light canvas first.
+  other: { "text-scale": "scale", "color-scheme": "dark" },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  colorScheme: "dark",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

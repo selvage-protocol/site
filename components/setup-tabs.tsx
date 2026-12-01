@@ -1,7 +1,7 @@
 "use client";
 
 import type { KeyboardEvent } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ArrowUpRight, Copy, Info } from "lucide-react";
 import { CLIENTS, repositoryUrl, type InstallLine } from "@/lib/clients";
 import { useCopy } from "@/lib/use-copy";
@@ -45,39 +45,7 @@ const TABS: Tab[] = CLIENTS.flatMap((client) =>
 
 export function SetupTerminal() {
   const [active, setActive] = useState(TABS[0]?.id);
-  /* Which edge of the strip has a tab past it. The five tabs take 525 px, so they fit beside the
-panels at a wide page and in a single column from about 560 px; narrower than that, and again
-where the two-column layout leaves the terminal under 525 px, the last one is clipped, and the
-clipped label on its own reads as a mistake. */
-  const [edges, setEdges] = useState({ left: false, right: false });
-  const strip = useRef<HTMLDivElement>(null);
-  const { copied, copy } = useCopy<string>();
-
-  useEffect(() => {
-    const el = strip.current;
-    if (!el) return;
-    let live = true;
-    const measure = () => {
-      if (!live) return;
-      const left = el.scrollLeft > 1;
-      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
-      setEdges((was) =>
-        was.left === left && was.right === right ? was : { left, right },
-      );
-    };
-    measure();
-    el.addEventListener("scroll", measure, { passive: true });
-    /* A rotation or a wider panel moves the strip's own box, and the labels' face arrives
-       after the first paint, so the row is measured again when it is in. */
-    const watched = new ResizeObserver(measure);
-    watched.observe(el);
-    document.fonts?.ready.then(measure, () => {});
-    return () => {
-      live = false;
-      el.removeEventListener("scroll", measure);
-      watched.disconnect();
-    };
-  }, []);
+  const { message, copy } = useCopy();
 
   /* A client set where no client carries an install route leaves no tab, so there is nothing
      here to select between: nothing is drawn rather than `TABS[0]`, which would not exist. */
@@ -112,14 +80,7 @@ clipped label on its own reads as a mistake. */
   return (
     <div className="terminal">
       <div className="tab-strip">
-        {edges.left && <span className="tab-fade tab-fade-left" aria-hidden="true" />}
-        <div
-          className="tabs"
-          role="tablist"
-          aria-label="Install routes"
-          ref={strip}
-          onKeyDown={onKeyDown}
-        >
+        <div className="tabs" role="tablist" aria-label="Install routes" onKeyDown={onKeyDown}>
           {TABS.map((tab) => (
             <button
               key={tab.id}
@@ -127,7 +88,6 @@ clipped label on its own reads as a mistake. */
               role="tab"
               id={`install-tab-${tab.id}`}
               aria-selected={tab.id === active}
-              aria-controls={`install-panel-${tab.id}`}
               tabIndex={tab.id === active ? 0 : -1}
               className="tab"
               onClick={() => select(tab.id)}
@@ -137,7 +97,6 @@ clipped label on its own reads as a mistake. */
             </button>
           ))}
         </div>
-        {edges.right && <span className="tab-fade tab-fade-right" aria-hidden="true" />}
       </div>
       {TABS.map((tab) => (
         <div
@@ -151,13 +110,27 @@ clipped label on its own reads as a mistake. */
             <button
               type="button"
               className="term-copy"
-              onClick={() => copy(tab.id, tab.copy)}
+              onClick={() => copy(tab.copy, tab.announce)}
             >
               <Copy className="icon-14" aria-hidden="true" />
-              {copied === tab.id ? "Copied" : "Copy"}
+              Copy
             </button>
-            <span role="status" className="sr-only">
-              {copied === tab.id ? `${tab.announce} copied` : ""}
+            {/* The bubble is the feedback and the live region at once, so a reader who is
+                looking and a reader who is listening get the same words, and a refused
+                clipboard is reported rather than drawn as a copy that happened. It sits
+                outside the button because a button's children are presentational, and it
+                hides with opacity rather than `display`, which would take it out of the
+                accessibility tree.
+                Every panel draws it, and the hidden ones are out of the accessibility tree
+                anyway: the answer then follows the reader to the route they switch to
+                rather than disappearing with the panel it was asked in. The message names
+                what was copied, so it still reads there. */}
+            <span
+              className="term-copy-tip"
+              role="status"
+              data-filled={message ? "" : undefined}
+            >
+              {message}
             </span>
             {tab.lines.map((line, at) => (
               <div key={at} className="term-line">
