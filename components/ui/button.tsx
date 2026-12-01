@@ -15,10 +15,12 @@ const buttonVariants = cva(
         ghost: "text-subtext hover:text-text hover:bg-surface0/60",
       },
       size: {
-        default: "h-10 px-5",
-        sm: "h-[34px] px-3.5 text-sm",
-        lg: "h-11 px-6 text-[15px]",
-        hero: "h-12 px-5 text-[16px]",
+        // A floor rather than a height: a label that grows at the reader's text size grows
+        // the control with it instead of being clipped by it.
+        default: "min-h-10 px-5",
+        sm: "min-h-[34px] px-3.5 text-sm",
+        lg: "min-h-11 px-6 text-[0.9375rem]",
+        hero: "min-h-12 px-5 text-[1rem]",
       },
     },
     defaultVariants: {

@@ -159,10 +159,16 @@ function Eyebrow({ children }: { children: ReactNode }) {
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-base font-sans text-text antialiased">
+    <div className="min-h-dvh bg-base font-sans text-text antialiased">
+      {/* Six links stand between the bar and the page's own words, so a keyboard reader
+          gets past the bar in one press. `tabIndex` is what lets the focus land on the
+          target itself rather than sliding back to the top of the document. */}
+      <a href="#top" className="skip-link">
+        Skip to content
+      </a>
       <SiteHeader />
       <div className="prose-body">
-        <main id="top">
+        <main id="top" tabIndex={-1}>
           <section className="hero">
             <div className="hero-grid">
               <div className="hero-copy">
@@ -482,7 +488,7 @@ export default function Home() {
                     </span>
                     <Badge
                       variant="pill"
-                      className={`repo-pill text-[11px] ${GRID_TAG[row.tag].tone}`}
+                      className={`repo-pill text-[0.6875rem] ${GRID_TAG[row.tag].tone}`}
                     >
                       {GRID_TAG[row.tag].word}
                     </Badge>

@@ -2,65 +2,60 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/** How long a control says `Copied` before it says what it does again. */
+/** How long a control says what happened before it says nothing again. */
 const COPIED_MS = 1600;
 
 /**
  * Put `text` on the clipboard.
  *
- * The async clipboard needs a secure context, so it is missing on a plain
- * `http://` development origin; a hidden textarea and the old `execCommand` is
- * what is left there. Rejections are swallowed: a reader who pressed copy gets
- * the label either way, and there is nothing else the page can do about a
- * clipboard the browser refuses.
+ * HTTPS and `localhost` are both secure contexts, so the async clipboard is the
+ * whole path: a missing clipboard or a refused write rejects here, and the
+ * control says so rather than claiming a copy that did not happen. The
+ * deprecated `execCommand` fallback is for a page whose host protocol its author
+ * cannot choose, which this one is not.
  */
 async function writeClipboard(text: string): Promise<void> {
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      return;
-    }
-  } catch {
-    // Fall through to the textarea.
-  }
-  const field = document.createElement("textarea");
-  field.value = text;
-  field.setAttribute("readonly", "");
-  field.style.position = "fixed";
-  field.style.top = "0";
-  field.style.left = "0";
-  field.style.opacity = "0";
-  document.body.appendChild(field);
-  field.select();
-  try {
-    document.execCommand("copy");
-  } catch {
-    // Nothing left to try.
-  }
-  field.remove();
+  await navigator.clipboard.writeText(text);
 }
 
+/** What a control says after a press, and the key it belongs to. */
+export type CopyReport<Key extends string> = {
+  key: Key;
+  message: string;
+  ok: boolean;
+};
+
 /**
- * The state one or more copy controls share: which key was copied last, and the
- * button that copies a value under a key. A control reads its own key, so the
- * tab a reader copied from says `Copied` and the others do not.
+ * The state one or more copy controls share: what the last press copied and
+ * whether it worked. A control reads its own key, so the tab a reader copied
+ * from is the one that answers.
  *
- * That label is a visual change on its own, so a control that swaps one also
- * carries a `role="status"` region keyed on the same value: the region is the
- * announcement, and it names what was copied.
+ * The message names what was copied, and a repeat has to differ from the one
+ * before it: VoiceOver skips a message identical to the previous one from the
+ * same region, even though the region was emptied in between. A no-break space
+ * is enough, and it is not read aloud. One page-wide value is the simplest
+ * place to track that.
  */
 export function useCopy<Key extends string>() {
-  const [copied, setCopied] = useState<Key | null>(null);
+  const [report, setReport] = useState<CopyReport<Key> | null>(null);
+  const lastMessage = useRef("");
   const timer = useRef<number | undefined>(undefined);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  const copy = useCallback((key: Key, text: string) => {
-    void writeClipboard(text);
-    setCopied(key);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setCopied(null), COPIED_MS);
+  const copy = useCallback((key: Key, text: string, subject: string) => {
+    const say = (message: string, ok: boolean) => {
+      const said = message === lastMessage.current ? `${message}\u00A0` : message;
+      lastMessage.current = said;
+      setReport({ key, message: said, ok });
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setReport(null), COPIED_MS);
+    };
+    void writeClipboard(text).then(
+      () => say(`${subject} copied`, true),
+      () => say("Copy failed", false),
+    );
   }, []);
 
-  return { copied, copy };
+  return { report, copy };
 }
