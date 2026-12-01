@@ -68,7 +68,7 @@ export function SiteHeader() {
           row under it carries the same routes on a phone. Only one of the two is in the
           accessibility tree, because a hidden row is `display: none`. */}
       <nav aria-label="Page">
-        <div className="mx-auto flex h-[60px] max-w-[1160px] items-center gap-7 px-4 min-[720px]:px-6">
+        <div className="mx-auto flex min-h-[3.75rem] max-w-[1160px] items-center gap-7 px-4 min-[45em]:px-6">
           <a href="#top" className="flex items-center gap-2.5 text-text">
             <img
               className="block h-[30px] w-auto"
@@ -84,7 +84,7 @@ export function SiteHeader() {
               Selvage
             </span>
           </a>
-          <div className="hidden items-center gap-[22px] text-[0.875rem] min-[720px]:flex">
+          <div className="hidden items-center gap-[22px] text-[0.875rem] min-[45em]:flex">
             {navLinks.map((link) => (
               <a
                 key={link.href}
@@ -104,13 +104,13 @@ export function SiteHeader() {
               className="inline-flex items-center gap-1.5 text-[0.875rem] text-subtext transition-colors hover:text-text"
             >
               <GithubMark className="icon-18" />
-              <span className="hidden min-[720px]:inline">GitHub</span>
+              <span className="hidden min-[45em]:inline">GitHub</span>
             </a>
           </div>
         </div>
         {/* A phone keeps every in-page route: the bar itself has no room for them
             beside the mark and the GitHub link. */}
-        <ul className="header-row gap-2 overflow-x-auto whitespace-nowrap px-3 text-[0.8125rem] max-[269px]:gap-[3px] max-[269px]:px-1">
+        <ul className="header-row gap-2 overflow-x-auto whitespace-nowrap px-3 text-[0.8125rem] max-[16.8125em]:gap-[3px] max-[16.8125em]:px-1">
           {navLinks.map((link) => (
             <li key={link.href}>
               <a

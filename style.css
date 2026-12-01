@@ -222,7 +222,7 @@ summary:focus-visible {
   padding-bottom: 56px;
 }
 
-@media (min-width: 720px) {
+@media (min-width: 45em) {
   .shell {
     padding: 72px 24px 40px;
   }
@@ -247,7 +247,7 @@ main[id],
   scroll-margin-top: calc(var(--bar) + var(--bar-row) + var(--rule-h) + var(--rule-h));
 }
 
-@media (min-width: 720px) {
+@media (min-width: 45em) {
   section[id],
   main[id],
   .head-block[id],
@@ -297,7 +297,7 @@ main[id],
   border-top: var(--rule-h) solid rgba(69, 71, 90, 0.6);
 }
 
-@media (min-width: 720px) {
+@media (min-width: 45em) {
   .header-row {
     display: none;
   }
@@ -328,7 +328,7 @@ main[id],
   margin: 0 auto;
 }
 
-@media (min-width: 720px) {
+@media (min-width: 45em) {
   .hero {
     padding: 72px 24px 88px;
   }
@@ -432,7 +432,7 @@ main[id],
   pointer-events: none;
 }
 
-@media (min-width: 720px) {
+@media (min-width: 45em) {
   .hero-glow {
     inset: -40px -20px;
   }
@@ -454,7 +454,7 @@ main[id],
   grid-template-columns: minmax(0, 1fr);
 }
 
-@media (min-width: 720px) {
+@media (min-width: 45em) {
   .room-grid {
     grid-template-columns: 132px minmax(0, 1fr);
   }
@@ -468,7 +468,7 @@ main[id],
   font-size: 0.75rem;
 }
 
-@media (min-width: 720px) {
+@media (min-width: 45em) {
   .room-side {
     display: block;
   }
@@ -514,7 +514,7 @@ main[id],
   font-size: 0.78125rem;
 }
 
-@media (max-width: 360px) {
+@media (max-width: 22.5em) {
   .room-code {
     font-size: 0.6875rem;
   }
@@ -535,7 +535,7 @@ main[id],
   padding-right: 6px;
 }
 
-@media (min-width: 720px) {
+@media (min-width: 45em) {
   .room-badges {
     width: 54px;
   }
@@ -911,7 +911,7 @@ main[id],
 /* The label sits on the command's first line rather than above it, so the three steps stay a
    list a reader reads down. The column it takes is the width of the longest of the three
    labels, and the row is only drawn where there is room beside a command for one. */
-@media (min-width: 720px) {
+@media (min-width: 45em) {
   .run-steps .command-group {
     display: grid;
     grid-template-columns: minmax(0, 190px) minmax(0, 1fr);
@@ -1001,9 +1001,13 @@ main[id],
 }
 
 /* The scrollbar is hidden, so the fade is the only cue that the row scrolls: where the mask
-   cannot follow the scroll position, the scrollbar comes back to say it instead. */
+   cannot follow the scroll position, the scrollbar comes back to say it instead. The mask and
+   its animation go with it: an animation with no timeline of its own would run on the document
+   timeline at zero duration and hold the far fade open on a strip that fits. */
 @supports not (animation-timeline: scroll(self inline)) {
   .tabs {
+    animation: none;
+    mask: none;
     scrollbar-width: thin;
   }
 }
@@ -1636,7 +1640,7 @@ main[id],
   white-space: nowrap;
 }
 
-@media (max-width: 359px) {
+@media (max-width: 22.4375em) {
   .prose-body .repo {
     flex-wrap: wrap;
   }
@@ -1729,7 +1733,7 @@ main[id],
   white-space: nowrap;
 }
 
-@media (max-width: 359px) {
+@media (max-width: 22.4375em) {
   .licence-row {
     flex-wrap: wrap;
   }

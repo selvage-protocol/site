@@ -45,7 +45,7 @@ const TABS: Tab[] = CLIENTS.flatMap((client) =>
 
 export function SetupTerminal() {
   const [active, setActive] = useState(TABS[0]?.id);
-  const { report, copy } = useCopy<string>();
+  const { message, copy } = useCopy();
 
   /* A client set where no client carries an install route leaves no tab, so there is nothing
      here to select between: nothing is drawn rather than `TABS[0]`, which would not exist. */
@@ -110,7 +110,7 @@ export function SetupTerminal() {
             <button
               type="button"
               className="term-copy"
-              onClick={() => copy(tab.id, tab.copy, tab.announce)}
+              onClick={() => copy(tab.copy, tab.announce)}
             >
               <Copy className="icon-14" aria-hidden="true" />
               Copy
@@ -120,13 +120,17 @@ export function SetupTerminal() {
                 clipboard is reported rather than drawn as a copy that happened. It sits
                 outside the button because a button's children are presentational, and it
                 hides with opacity rather than `display`, which would take it out of the
-                accessibility tree. */}
+                accessibility tree.
+                Every panel draws it, and the hidden ones are out of the accessibility tree
+                anyway: the answer then follows the reader to the route they switch to
+                rather than disappearing with the panel it was asked in. The message names
+                what was copied, so it still reads there. */}
             <span
               className="term-copy-tip"
               role="status"
-              data-filled={report?.key === tab.id ? "" : undefined}
+              data-filled={message ? "" : undefined}
             >
-              {report?.key === tab.id ? report.message : ""}
+              {message}
             </span>
             {tab.lines.map((line, at) => (
               <div key={at} className="term-line">

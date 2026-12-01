@@ -18,44 +18,40 @@ async function writeClipboard(text: string): Promise<void> {
   await navigator.clipboard.writeText(text);
 }
 
-/** What a control says after a press, and the key it belongs to. */
-export type CopyReport<Key extends string> = {
-  key: Key;
-  message: string;
-  ok: boolean;
-};
-
 /**
- * The state one or more copy controls share: what the last press copied and
- * whether it worked. A control reads its own key, so the tab a reader copied
- * from is the one that answers.
+ * What the last press has to say, if anything, and the control that says it.
  *
- * The message names what was copied, and a repeat has to differ from the one
- * before it: VoiceOver skips a message identical to the previous one from the
- * same region, even though the region was emptied in between. A no-break space
- * is enough, and it is not read aloud. One page-wide value is the simplest
- * place to track that.
+ * The message names what was copied, so it still means something in a panel the
+ * reader has since moved to. A repeat has to differ from the one before it:
+ * VoiceOver skips a message identical to the previous one from the same region,
+ * even though the region was emptied in between. A no-break space is enough, and
+ * it is not read aloud.
  */
-export function useCopy<Key extends string>() {
-  const [report, setReport] = useState<CopyReport<Key> | null>(null);
+export function useCopy() {
+  const [message, setMessage] = useState("");
   const lastMessage = useRef("");
   const timer = useRef<number | undefined>(undefined);
+  /* Copy calls run in parallel and nothing orders their results, so an earlier press can
+     settle after a later one. Only the newest press may speak. */
+  const press = useRef(0);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  const copy = useCallback((key: Key, text: string, subject: string) => {
-    const say = (message: string, ok: boolean) => {
-      const said = message === lastMessage.current ? `${message}\u00A0` : message;
-      lastMessage.current = said;
-      setReport({ key, message: said, ok });
+  const copy = useCallback((text: string, subject: string) => {
+    const mine = (press.current += 1);
+    const say = (said: string) => {
+      if (mine !== press.current) return;
+      const spoken = said === lastMessage.current ? `${said}\u00A0` : said;
+      lastMessage.current = spoken;
+      setMessage(spoken);
       window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setReport(null), COPIED_MS);
+      timer.current = window.setTimeout(() => setMessage(""), COPIED_MS);
     };
     void writeClipboard(text).then(
-      () => say(`${subject} copied`, true),
-      () => say("Copy failed", false),
+      () => say(`${subject} copied`),
+      () => say("Copy failed"),
     );
   }, []);
 
-  return { report, copy };
+  return { message, copy };
 }
