@@ -7,7 +7,7 @@
 #   scripts/ci-local.sh button     # render the button/anchor variants, assert props reach the DOM
 #   scripts/ci-local.sh contrast   # theme token pairs at or above WCAG AA
 #   scripts/ci-local.sh claims     # build, serve production, fetch / and scan the rendered HTML (forbidden wordings and the artefact-backed claims)
-#   scripts/ci-local.sh csp        # the CSP in vercel.json over the served page and its not-found route, in the model and then in a real headless browser
+#   scripts/ci-local.sh csp        # generated fallback cases against an independent oracle, then the CSP in vercel.json over the served page and its not-found route, in the model and then in a real headless browser
 #   scripts/ci-local.sh links      # serve production, lychee over the rendered page, the README and the docs tree
 #   scripts/ci-local.sh lint       # actionlint over the workflow files
 #   scripts/ci-local.sh all        # typecheck + build + button + contrast + claims + csp + links + lint
@@ -32,6 +32,10 @@
 # own chunks and its inline bootstrap fall back to `'none'` and it never hydrates. A font fetch
 # falls back to `default-src` the same way,
 # and the page serves its own glyph files, so `font-src` is modelled too. See scripts/check-csp.py.
+# The step first runs scripts/test-csp-fallback.py: it generates policies and minimal pages and
+# checks the model against the fallback rule written out as an independent oracle. That is the
+# fc4c0f0 defect as a generator, where the parent checker ignored font preloads and passed a
+# policy with no font-src that refused every font through default-src.
 # It reads the not-found route too: the framework's own 404 markup carries a `<style>` element and
 # four style attributes, which this policy refuses, and a scan that only ever saw `/` did not know.
 # The same step then drives a real Chromium over the served page
@@ -186,8 +190,17 @@ job_claims() {
   with_server fetch_and_scan
 }
 
+# The generated fallback cases need no build, no server, and no browser. The oracle in the test
+# states the first-present-directive rule on its own, so a missing chain link in the checker
+# disagrees instead of cancelling out. See scripts/test-csp-fallback.py.
+job_csp_fallback() {
+  say "csp-fallback: generated policies and pages against the fallback oracle"
+  ./scripts/test-csp-fallback.py
+}
+
 job_csp() {
   say "csp: the policy in vercel.json over the served page and its not-found route"
+  job_csp_fallback
   # Rebuilt for a standalone step, so the policy can never pass over a stale page.
   build_for_scans
   with_server fetch_and_csp &&
@@ -268,7 +281,7 @@ case "${1:-all}" in
   csp) job_csp ;;
   links) job_links ;;
   lint) job_lint ;;
-  all) job_typecheck && job_build && job_button && job_contrast && with_server all_served && job_lint ;;
+  all) job_typecheck && job_build && job_button && job_contrast && job_csp_fallback && with_server all_served && job_lint ;;
   *)
     printf 'usage: %s [typecheck|build|button|contrast|claims|csp|links|lint|all]\n' "$0" >&2
     exit 2
