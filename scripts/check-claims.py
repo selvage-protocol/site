@@ -10,19 +10,18 @@ encodes the characters as HTML entities.
 Facts are asserted in the positive instead, because a phrase list cannot reach them: the images
 the section's `docker run`s hand a reader and which of the two sits on which run, the disclosures the page owes a reader of what the
 sealed relay still sees and of the terms `selvaged` is under, and the identity the extension is
-published under with the two registries the release publishes it to and what an install is and
-is not. Each is
+published under with the two registries the release publishes it to, and that no link points at a
+listing other than those two or the JetBrains plugin's one listing. Each is
 a fact with an artefact behind it, and a wrong tag is a command that fails rather than a wording
 that lies. See
 `PUBLISHED_IMAGES`, `RELAY_DISCLOSURE`, `FSL_DISCLOSURE`, `PUBLISHED_EXTENSION`,
 `check_run_section_command`, `check_run_section_address`,
 `check_command_prompt_selection` below.
 
-Each entry below pairs a phrase the page must not carry with the reason it must not, and with a
-sample that has to match it. The reasons are not this script's opinion: every one of them is a
-claim the research record already checked and found false or unbacked, and the sample is what
-keeps a pattern from quietly matching nothing — a check whose patterns are dead and a check that
-scans no file both report a clean page, which is the failure this file exists to catch.
+Each entry below pairs a phrase the page must not carry with the reason it must not. The reasons
+are not this script's opinion: every one of them is a claim the research record already checked
+and found false or unbacked. A scan that reaches no file is a failure (exit 2), so a clean page
+cannot come from scanning nothing; whether a pattern still matches anything is not checked.
 
 The scan normalises what it reads before it matches: inline markup (spans, links, comments)
 is removed without a trace, so a phrase split by a tag is still the same phrase; `script` and
@@ -45,8 +44,8 @@ Run from anywhere; the repository root is resolved from this file's location. Ar
     scripts/check-claims.py .tmp/empty   # reaches no file: that is a failure, not a pass
 
 Exit 0 when the page is clean of every known wording and the positive claims hold up, 1 when it
-carries a forbidden wording or a positive claim is wrong, 2 when the check itself cannot run (a
-dead pattern, nothing to scan, a registry that cannot be asked, ).
+carries a forbidden wording or a positive claim is wrong, 2 when the check itself cannot run
+(nothing to scan).
 """
 
 from __future__ import annotations
@@ -355,12 +354,14 @@ EXTENSION_LISTINGS = (
     "https://marketplace.visualstudio.com/items?itemName=" + PUBLISHED_EXTENSION,
     "https://open-vsx.org/extension/" + PUBLISHED_EXTENSION.replace(".", "/"),
 )
+JETBRAINS_LISTING = "https://plugins.jetbrains.com/plugin/34763-selvage"
 REGISTRY_LISTING = re.compile(
-    r"marketplace\.visualstudio\.com/items\b|open-vsx\.org/extension/",
+    r"marketplace\.visualstudio\.com/items\b|open-vsx\.org/extension/"
+    r"|plugins\.jetbrains\.com/plugin/",
     re.IGNORECASE,
 )
 
-KNOWN_LISTINGS = EXTENSION_LISTINGS
+KNOWN_LISTINGS = (*EXTENSION_LISTINGS, JETBRAINS_LISTING)
 
 EXTENSION_PUBLICATION = (
     (
@@ -510,6 +511,19 @@ FORBIDDEN: list[Phrase] = [
         "which connection is the host; it reads membership besides. The role is a peer's signed "
         "claim and the page may say that: the server cannot seat a host, prove one, or take the "
         "role",
+    ),
+    Phrase(
+        pattern=r"\bnever (?:reaches|leaves)\b[^.]{0,32}\b(?:the server|your machine)\b"
+        r"|\bleaves? your machine\b|\bstays? on your machine\b",
+        reason="document payloads travel through the server to the peers that ask for them, sealed "
+        "in `selvage/2` but still leaving the machine. What the page may say is what the relay "
+        "cannot read, naming the sealed material",
+    ),
+    Phrase(
+        pattern=r"\bno[ -]clouds?\b",
+        reason="a self-hosted server can itself run on a cloud VM, so only the weak reading is "
+        "backed: no third party's cloud holding the room",
+        permitted_when=(r"\bno third[- ]party",),
     ),
 ]
 
@@ -670,12 +684,15 @@ def destinations(raw: str) -> list[tuple[str, int]]:
 
 
 def retired_demo_references(page: Scanned) -> list[tuple[str, int]]:
-    """Every destination on the page that names the retired demo host."""
-    return [
-        (destination, line)
-        for destination, line in page.destinations
-        if RETIRED_DEMO_HOST.lower() in destination.lower()
-    ]
+    """Every mention of the retired demo host in visible text, metadata and destinations."""
+    found: list[tuple[str, int]] = []
+    for stream, lines in [(page.text, page.line_of), *page.prose]:
+        for match in re.finditer(re.escape(RETIRED_DEMO_HOST), stream, re.IGNORECASE):
+            found.append((match.group(0), lines[match.start()]))
+    for destination, line in page.destinations:
+        if RETIRED_DEMO_HOST.lower() in destination.lower():
+            found.append((destination, line))
+    return found
 
 
 def check_retired_demo_reference(pages: list[Scanned]) -> int:
@@ -2163,7 +2180,7 @@ def check_published_extension(pages: list[Scanned]) -> int:
             print(
                 f"check-claims: the page links a listing at {where}, and the extension is "
                 f"published as `{PUBLISHED_EXTENSION}`, whose listings are "
-                f"{' and '.join(EXTENSION_LISTINGS)}. A link to another listing sends a "
+                f"{' and '.join(KNOWN_LISTINGS)}. A link to another listing sends a "
                 "reader to a listing that does not hold it",
                 file=sys.stderr,
             )
@@ -2174,6 +2191,48 @@ def check_published_extension(pages: list[Scanned]) -> int:
     )
     return 0
 
+
+ALLOWED_REGISTRY = re.compile(
+    r"\b(?:VS ?Code|Visual Studio)\s+Marketplace\b|\bJetBrains\s+Marketplace\b|\bOpen\s*VSX\b",
+    re.IGNORECASE,
+)
+REGISTRY_WORD = re.compile(
+    r"\bmarketplaces?\b|\bgaller(?:y|ies)\b|\bopen\s*vsx\b"
+    r"|\b(?:extension|plugin|add-?on)s?\s+stores?\b|\b(?:extension|plugin)s?\s+registr(?:y|ies)\b",
+    re.IGNORECASE,
+)
+
+
+def check_registry_words(pages: list[Scanned]) -> int:
+    """No registry is named on the page except the ones the project publishes to."""
+    root = root_of_this_checkout()
+    found = False
+    for page in pages:
+        for stream, lines in [(page.text, page.line_of), *page.prose]:
+            scrubbed = ALLOWED_REGISTRY.sub(lambda m: " " * len(m.group(0)), stream)
+            for match in REGISTRY_WORD.finditer(scrubbed):
+                print(
+                    f"check-claims: {os.path.relpath(page.path, root)}:{lines[match.start()]}: "
+                    f"names {match.group(0)!r}, a registry the project does not publish to",
+                    file=sys.stderr,
+                )
+                found = True
+    return 1 if found else 0
+
+
+def check_hosted_row(pages: list[Scanned]) -> int:
+    """The hosted tier's card stays a plan: no control inside it."""
+    root = root_of_this_checkout()
+    for page in pages:
+        card = element_by_class(page.raw, "try-card-planned")
+        if card is not None and re.search(r"<\s*(?:button|a)\b", card[1], re.IGNORECASE):
+            print(
+                f"check-claims: {os.path.relpath(page.path, root)} draws a control in the "
+                "hosted tier's card, so it offers a room the project does not run yet",
+                file=sys.stderr,
+            )
+            return 1
+    return 0
 
 def element_by_class(raw: str, class_name: str) -> tuple[str, str] | None:
     """The first element whose `class` names `class_name`: its tag and its whole markup.
@@ -2275,13 +2334,15 @@ def scan(targets: list[str]) -> int:
         check_run_section_address,
         check_command_prompt_selection,
         check_retired_demo_reference,
+        check_registry_words,
+        check_hosted_row,
     ):
         status = check(scanned)
         if status != 0:
             return status
 
     print(
-        f"check-claims: {len(compiled)} known wordings alive over {len(paths)} file(s), none "
+        f"check-claims: {len(compiled)} known wordings checked over {len(paths)} file(s), none "
         "found. This is a filter, not a proof: a false claim in other words passes it"
     )
     return 0

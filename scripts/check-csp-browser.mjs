@@ -48,14 +48,17 @@ function stopAll() {
       /* already gone */
     }
   }
+  let removed = true;
   if (profile) {
     try {
       rmSync(profile, { recursive: true, force: true });
-    } catch {
-      /* best effort */
+    } catch (error) {
+      removed = false;
+      console.error(`check-csp-browser: cannot remove profile ${profile}: ${error.message}`);
     }
     profile = null;
   }
+  return removed;
 }
 
 async function giveUp(message) {
@@ -85,6 +88,9 @@ function spawnChild(command, args, label) {
     env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },
   });
   child.label = label;
+  child.on("error", (error) => {
+    void giveUp(`${label} failed to start: ${error.message}`);
+  });
   child.stdoutTail = "";
   child.stderrTail = "";
   child.stdout.on("data", (chunk) => {
@@ -178,7 +184,14 @@ proxy = createServer((incoming, outgoing) => {
   upstream.on("error", () => outgoing.destroy());
   incoming.pipe(upstream);
 });
-await new Promise((resolve) => proxy.listen(PORT, "127.0.0.1", resolve));
+try {
+  await new Promise((resolve, reject) => {
+    proxy.once("error", reject);
+    proxy.listen(PORT, "127.0.0.1", resolve);
+  });
+} catch (error) {
+  await giveUp(`proxy cannot bind 127.0.0.1:${PORT}: ${error.message}`);
+}
 
 // ---- Chromium over CDP ----------------------------------------------------
 
@@ -208,19 +221,26 @@ const browser = spawnChild(
 let version = null;
 const waitedFrom = Date.now();
 while (Date.now() - waitedFrom < debugDeadlineSeconds * 1000) {
+  const remaining = debugDeadlineSeconds * 1000 - (Date.now() - waitedFrom);
+  if (remaining <= 0) break;
   try {
     const res = await fetch(`http://127.0.0.1:${debugPort}/json/version`, {
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(Math.min(5000, remaining)),
     });
     if (res.ok) {
-      version = await res.json();
-      break;
+      const parsed = await res.json();
+      if (Date.now() - waitedFrom < debugDeadlineSeconds * 1000) {
+        version = parsed;
+        break;
+      }
     }
   } catch {
     /* not up yet */
   }
-  if (browser.exitCode !== null) break;
-  await sleep(100);
+  if (browser.exitCode !== null || browser.signalCode !== null) break;
+  const left = debugDeadlineSeconds * 1000 - (Date.now() - waitedFrom);
+  if (left <= 0) break;
+  await sleep(Math.min(100, left));
 }
 if (!version) {
   await giveUp(
@@ -390,5 +410,4 @@ console.log(`check-csp-browser: ${version.Browser}, headless, ${where} served fr
 This is a browser, not a model: what it cannot see is the deployed response headers, because
 only the host applies them, and what it sees that the model cannot is the fonts themselves.`);
 
-stopAll();
-process.exit(0);
+process.exit(stopAll() ? 0 : 74);

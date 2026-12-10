@@ -21,9 +21,10 @@ and its inline bootstrap are refused, it never hydrates, and the header's concea
 nothing while the page reads as if it worked. `scripts/check-csp.py` decides every script,
 stylesheet, image and font the served page and its not-found route carry against the policy in
 `vercel.json`, so a policy that would refuse something the page loads fails the gate instead, and
-`scripts/check-csp-browser.mjs` then drives a real headless Chromium over the same two served
-documents — zero `securitypolicyviolation` events, the glyph files fetched, the conceal-on-scroll
-effect firing only if the page hydrated. The gate runs both, so the model is backed by a browser;
+`vercel.json`, so a policy that would refuse something the page loads fails the gate instead. The
+model covers both served documents, the page and its not-found route. `scripts/check-csp-browser.mjs`
+then drives a real headless Chromium over `/` only — zero `securitypolicyviolation` events and the
+glyph files fetched. The gate runs both, so the model is backed by a browser on the page itself;
 the runner image carries the Chromium the second one needs.
 
 ## Configured policy and external observations

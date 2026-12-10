@@ -13,13 +13,13 @@ body: five planted overclaims in `og:description` used to pass the scan unseen, 
 person deciding whether to paste a link meets first. It also asserts facts in the positive — the
 images the section's commands name, which of the two runs carries which, the one wire version those
 artefacts speak, two disclosures (what the relay still sees, and the terms
-`selvaged` is under), the file the corpus counts are pinned in, the identity the extension is
-published under with the two registries it is on, that the hosted tier the page offers is not
-available yet, the word beside each repository in the grid, and the JetBrains plugin's listing with
-the Marketplace's word that it is public — described just below. **It is a
+`selvaged` is under), the identity the extension is
+published under with the two registries it is on and no link to any other listing than those two
+or the JetBrains plugin's one listing, no other registry named, no control in the hosted tier's
+card, and the retired demo host named nowhere — described just below. **It is a
 filter, not a proof.** It cannot see meaning: a false claim in different words, a synonym outside
 the list, a superlative, an unbacked sentence or a wrong number the list does not pin all pass it. A
-green gate means the known wordings are absent, nothing more. The reasons are summarised here so
+green gate means the known wordings are absent, nothing more. Requirements the scan does not check (corpus counts and citations, repository rows, hosted-tier facts beyond the absence of a control, and live JetBrains listing approval) are reviewed by a person against must-not-say.md. The reasons are summarised here so
 that the constraint survives without the file that produced it.
 
 `scripts/check-claims.py` asserts facts in the positive, because a phrase list cannot reach them.
