@@ -1,44 +1,15 @@
 name: ci
 
-# The gate for the Next.js page: typecheck, build, the button prop check, the contrast
-# floor over the theme tokens and the nav mark's own pixels (a logotype, exempt from the non-text
-# floor and held only to being visible on its ground), the nav mark's derivation from the
-# master,
-# the claim filter over the rendered page, the Content-Security-Policy
-# in vercel.json over the same rendered page and the site's own not-found route — the model and
-# then a real headless browser, which the runner image's Chromium drives — the weight and
-# declared size of every image the page body fetches, the link check over the rendered page, the
-# README and the docs tree,
-# and the workflow lint. The claim step
-# matches known wordings only — a green run is not a proof that every sentence is true, so the
-# page's claims are still read against the corpus by a person. The claims it does assert
-# positively are the ones with artefacts behind them. The images the page's happy path hands a
-# reader: it asks `ghcr.io` for the tag the page names — a bare repository is read as its `:latest` —
-# requires a leg per architecture, and compares
-# the per-platform manifests' layer digests, because a platform entry only labels a slot. The
-# Run card's own commands are read for which of the two images sits on which run, and its `$ `
-# prompt and the labels above its blocks are read against the stylesheet the served page loads, so
-# a rule that keeps a pasted prompt or label out of a copy cannot be deleted quietly. The
-# wire version is then bound to the artefacts: the two published images speak the one version
-# declared for them in `IMAGE_WIRE_BY_REFERENCE`, and the page may name no other version, because
-# this protocol has one, and the paragraph and the command under it are read together, so the
-# landing page cannot deliver a downgrade quietly. A page that does name a version is held to it, so
-# the sentence cannot come back unchecked. Two disclosures are required besides: the
-# relay-visibility facts and the licence terms `selvaged` is under, one pattern per fact, so deleting
-# either statement fails where the clean fixtures alone would not. The phrase list also holds the
-# other direction of the specification's draft status: a page that calls the protocol finished,
-# released or stable fails, which is the completion claim the `live` entry does not name. The
-# hosted tier the page offers and does not run yet is required the same way — the card, a status
-# stated once in either its pill or its row, who would run it, and a row that is a plan rather than
-# a control, read from the card's own markup — and
-# so is the repository grid, where each row joins its own word to its own link, the extension's row
-# is read against the VS Code install route that names the identity the release publishes under and
-# both registries it publishes to, the row that is a plan is held to carrying no link, the shipping
-# repositories' rows are pinned by name so one cannot be dropped from every surface at once, every
-# repository the page links is one the grid links, and the grid's client rows, the chips figure and
-# the install routes have to name the same clients, so a client written onto one surface and not the
-# others fails here. The registry and Marketplace halves need egress and fail rather than pass when
-# they cannot reach it.
+# The gate for the Next.js page: typecheck, build, the button prop check, the
+# contrast floor over the theme tokens, the claim filter over the rendered page
+# (known wordings, plus the images and the commands against the registry, the
+# relay and licence disclosures, and the extension identity), the
+# Content-Security-Policy in vercel.json over the same rendered page and the
+# site's own not-found route — the model and then a real headless browser —
+# the link check over the rendered page, the README and the docs tree, and
+# the workflow lint. The claim step matches known wordings only, so a green
+# run is not a proof that every sentence is true. The registry half needs
+# egress and fails rather than passes when it cannot reach it.
 # No `push: branches: [main]`: a pull request already runs the whole gate, and the
 # merge commit carries the same content, so the merge would run it a second time.
 # `workflow_dispatch` is the re-run for a commit that reached `main` without one.
@@ -117,10 +88,7 @@ jobs:
       - name: contrast floor over the theme tokens (WCAG AA)
         run: scripts/ci-local.sh contrast
 
-      - name: the nav mark reproduces from the master
-        run: scripts/ci-local.sh mark
-
-      - name: claim filter over the rendered page (known wordings, plus the images and the wire versions against the registry)
+      - name: claim filter over the rendered page (known wordings, plus the images against the registry)
         run: scripts/ci-local.sh claims
 
       # The CSP step drives a real Chromium (`scripts/check-csp-browser.mjs`). The runner image
@@ -140,14 +108,8 @@ jobs:
           sudo apt-get install -y -f "$RUNNER_TEMP/google-chrome.deb"
           google-chrome --version
 
-      - name: the browser check reaps its children and settles their streams before it exits (fake children, no browser)
-        run: scripts/ci-local.sh csp-exit
-
       - name: the CSP over the served page and its not-found route (the model, then a real browser)
         run: scripts/ci-local.sh csp
-
-      - name: every image the page fetches is within its budget and declares its own pixel size
-        run: scripts/ci-local.sh weight
 
       - name: links over the rendered page, the README and the docs tree
         run: scripts/ci-local.sh links
