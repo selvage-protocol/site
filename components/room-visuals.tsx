@@ -24,7 +24,7 @@ import { CHIP_LIMIT, CLIENTS } from "@/lib/clients";
     (`defineTheme` in web_client/src/browser/main.ts), so the figure and the real
     editor describe Rust the same way. The classes live in style.css, where
     scripts/check-contrast.py measures them. */
-type Token = "comment" | "keyword" | "fn" | "string" | "number" | "type";
+type Token = "comment" | "keyword" | "fn" | "string" | "type";
 
 function Tok({ kind, children }: { kind: Token; children: ReactNode }) {
   return <span className={`tok-${kind}`}>{children}</span>;

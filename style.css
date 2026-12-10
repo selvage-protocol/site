@@ -795,9 +795,6 @@ main[id],
   padding: 0 12px;
   border-radius: 8px;
   font-size: 0.875rem;
-}
-
-.local-link {
   background: var(--link);
   color: var(--color-crust);
   font-weight: 500;
@@ -1402,9 +1399,6 @@ main[id],
   color: var(--code-string);
 }
 
-.tok-number {
-  color: var(--code-number);
-}
 
 .tok-type {
   color: var(--code-type);

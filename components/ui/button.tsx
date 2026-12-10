@@ -32,13 +32,13 @@ const buttonVariants = cva(
 
 type ButtonStyleProps = VariantProps<typeof buttonVariants>;
 
-export type ButtonAsButtonProps =
+type ButtonAsButtonProps =
   React.ButtonHTMLAttributes<HTMLButtonElement> &
     ButtonStyleProps & {
       href?: undefined;
     };
 
-export type ButtonAsAnchorProps =
+type ButtonAsAnchorProps =
   React.AnchorHTMLAttributes<HTMLAnchorElement> &
     ButtonStyleProps & {
       href: string;
@@ -77,4 +77,4 @@ function Button({
   );
 }
 
-export { Button, buttonVariants };
+export { Button };
