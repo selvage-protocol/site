@@ -14,11 +14,12 @@ directive that would govern it, following the fallback chains a browser follows
 style and handler attributes, images, the fonts the page preloads, `<base>` and the element
 kinds `default-src 'none'` blocks structurally (`iframe`, `object`, `embed`, media) are all in
 scope. The inventory it
+prints on success is what makes the pass legible: how many external and inline scripts, which
+directive permitted them, and why.
+
 `connect-src` is not modelled here: no markup carries a fetch, so there is no subresource to
 decide, and a policy that permitted cross-origin egress would pass this model clean. The
 browser run decides it instead, with a synthetic cross-origin fetch that must be refused.
-prints on success is what makes the pass legible: how many external and inline scripts, which
-directive permitted them, and why.
 
 It is a model of the CSP resource-loading rules, not a browser. Two consequences are deliberate:
 a source expression it does not model (`'strict-dynamic'`, `'unsafe-hashes'`, a report-only
@@ -527,7 +528,7 @@ def main(argv: list[str]) -> int:
         )
         return 1
 
-    report = analyse(csp, html, live)
+    report = analyse(csp, html)
     if report.unsupported:
         for line in report.unsupported:
             print(f"check-csp: {line}", file=sys.stderr)

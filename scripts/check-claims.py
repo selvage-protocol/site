@@ -37,6 +37,11 @@ prints that prose verbatim and a claim written there is a claim: `description`, 
 `twitter:*` are read as text of their own. Tags are stripped otherwise, so without that half a
 page could carry an overclaim only the unfurl and no reader's eye would meet.
 
+The same holds for prose in an `alt`, `aria-label`, `title` or `placeholder` attribute, which a
+reader meets without the body text moving. Every stream is scanned under both readings of its
+invisible separators (deleted, and as spaces), because a separator inside a word and one between
+words break a phrase differently.
+
 Run from anywhere; the repository root is resolved from this file's location. Arguments are paths
 (files or directories) to scan instead of the whole checkout.
 
@@ -836,6 +841,22 @@ def hits(
     return found
 
 
+def readings(value: str, line: int) -> list[tuple[str, list[int]]]:
+    """One attribute value under both readings of its invisible separators.
+
+    Deleting them joins a split word back together; reading them as spaces keeps two words
+    apart. A value carrying either is scanned both ways, because a separator placed inside a
+    word and one placed between words are different evasions of the same phrase.
+    """
+    plain, _ = normalise(value)
+    found = [(plain, [line] * len(plain))] if plain else []
+    if INVISIBLE.search(value):
+        spaced, _ = normalise(value, invisible=" ")
+        if spaced and spaced != plain:
+            found.append((spaced, [line] * len(spaced)))
+    return found
+
+
 def meta_streams(raw: str) -> list[tuple[str, list[int]]]:
     """The prose a page carries in its `meta` attributes, normalised, with its source line.
 
@@ -855,10 +876,9 @@ def meta_streams(raw: str) -> list[tuple[str, list[int]]]:
         content = META_CONTENT.search(element)
         if content is None:
             continue
-        text, _ = normalise(html.unescape(content.group(1) or content.group(2) or ""))
-        if text:
-            line = raw.count("\n", 0, tag.start()) + 1
-            found.append((text, [line] * len(text)))
+        value = html.unescape(content.group(1) or content.group(2) or "")
+        line = raw.count("\n", 0, tag.start()) + 1
+        found.extend(readings(value, line))
     return found
 
 
@@ -875,10 +895,8 @@ def attribute_streams(raw: str) -> list[tuple[str, list[int]]]:
         value = html.unescape(match.group(1) or match.group(2) or "")
         if not value.strip():
             continue
-        text, _ = normalise(value)
-        if text:
-            line = raw.count("\n", 0, match.start()) + 1
-            found.append((text, [line] * len(text)))
+        line = raw.count("\n", 0, match.start()) + 1
+        found.extend(readings(value, line))
     return found
 
 
@@ -2111,10 +2129,10 @@ def disclosure_region(page: Scanned) -> str:
         return ""
     # Bounded below by the next section's heading: the panels under the command are the
     # disclosure's place, and facts moved into the footer or a later section are not under
-    # the command a reader takes them with. No heading found means the region runs to the
-    # end of the page, as it did before the bound existed.
+    # the command a reader takes them with. A missing heading fails closed (empty region,
+    # so the facts report missing) rather than silently restoring the whole page.
     end = page.text.find("See it working", match.start())
-    return page.text[match.start() : end if end != -1 else len(page.text)]
+    return page.text[match.start() : end] if end != -1 else ""
 
 
 def first_page_stating(
@@ -2374,9 +2392,7 @@ def scan(targets: list[str]) -> int:
         # one, which no spaced pattern matches. Both readings are scanned, and the second only
         # when the page carries an invisible at all, so an honest page is not scanned twice.
         spaced = None
-        if INVISIBLE.search(raw) or re.search(
-            r"&(?:shy|#0*8203|#0*8204|#0*8205|#0*8288|#0*65279);", raw, re.IGNORECASE
-        ):
+        if INVISIBLE.search(html.unescape(raw)):
             spaced = normalise(raw, invisible=" ")
         where = os.path.relpath(path, root)
         for phrase, pattern, permits, voiding in compiled:

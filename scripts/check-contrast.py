@@ -360,10 +360,19 @@ def main() -> int:
         print(f"check-contrast: cannot read a component the layout literals live in: {exc}", file=sys.stderr)
         return 2
     typed_len = sum(len(piece) for piece in re.findall(r'\{ text: "([^"]*)"', typed_tsx))
-    css_columns = {abs(int(n)) for n in re.findall(r"(?:width:|translate:)\s*(-?\d+)ch", css) if int(n) != 0} | {
-        int(n) for n in re.findall(r"steps\((\d+)\)", css) if n != "0"
-    }
-    header_breaks = set(re.findall(r"min-\[(\d+(?:\.\d+)?em)\]", header_tsx))
+    # Scoped to the rules that carry the literals, so an unrelated `ch` width or `steps()`
+    # elsewhere in the stylesheet is not read as the typed line's column count.
+    typed_width = re.search(r"\.typed\s*\{[^}]*width:\s*(-?\d+)ch", css)
+    typed_steps = re.findall(r"(?:sv-type|sv-caret)\s[^;]*steps\((\d+)\)", css)
+    caret_travel = re.search(r"@keyframes sv-caret \{.*?translate:\s*(-?\d+)ch", css, re.DOTALL)
+    css_columns = {
+        abs(int(found.group(1)))
+        for found in (typed_width, caret_travel)
+        if found is not None and int(found.group(1)) != 0
+    } | {int(n) for n in typed_steps if n != "0"}
+    # The breakpoint on the row the media query hides: the `hidden … min-[<bp>]:flex` div.
+    hidden_row = re.search(r'hidden[^"]*min-\[(\d+(?:\.\d+)?em)\]:flex', header_tsx)
+    header_breaks = {hidden_row.group(1)} if hidden_row else set()
     row_break = re.search(r"@media \(min-width: ([\d.]+em)\) \{\s*\.header-row", css)
     layout_ok = True
     if css_columns != {typed_len}:
