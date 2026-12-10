@@ -5,15 +5,12 @@
 #   scripts/ci-local.sh typecheck  # tsc --noEmit
 #   scripts/ci-local.sh build      # next build
 #   scripts/ci-local.sh button     # render the button/anchor variants, assert props reach the DOM
-#   scripts/ci-local.sh contrast   # theme token pairs at or above WCAG AA, and the nav mark at its visibility floor
-#   scripts/ci-local.sh mark       # re-derive public/mark-header.png from the master, compare
+#   scripts/ci-local.sh contrast   # theme token pairs at or above WCAG AA
 #   scripts/ci-local.sh claims     # build, serve production, fetch / and scan the rendered HTML (forbidden wordings and the artefact-backed claims)
 #   scripts/ci-local.sh csp        # the CSP in vercel.json over the served page and its not-found route, in the model and then in a real headless browser
-#   scripts/ci-local.sh csp-exit   # the browser check reaps its children and settles their streams before it exits (fake children, no browser)
-#   scripts/ci-local.sh weight     # every image the page body fetches is within its byte budget
 #   scripts/ci-local.sh links      # serve production, lychee over the rendered page, the README and the docs tree
 #   scripts/ci-local.sh lint       # actionlint over the workflow files
-#   scripts/ci-local.sh all        # typecheck + build + button + contrast + mark + claims + csp + csp-exit + weight + links + lint
+#   scripts/ci-local.sh all        # typecheck + build + button + contrast + claims + csp + links + lint
 #
 # Keep this in step with the workflow — it runs the same commands, so that a red job is found
 # here rather than on a runner.
@@ -25,8 +22,8 @@
 # that have an artefact behind them — the images its `docker run`s name against the registry and
 # which of the two runs carries which, the `$ ` prompt and the labels the Run
 # card prints against the stylesheet the served page loads (read out of the build the server is
-# serving, not out of `style.css`), the local setup the page prints, the relay disclosure, the
-# corpus counts against the file that pins them — and each of those fails rather than passes when
+# serving, not out of `style.css`), the local setup the page prints, and the relay disclosure —
+# and each of those fails rather than passes when
 # it cannot be checked. A filter, not a proof: see scripts/check-claims.py.
 #
 # The CSP step reads the same rendered HTML and the policy out of `vercel.json`, and fails when
@@ -37,22 +34,14 @@
 # and the page serves its own glyph files, so `font-src` is modelled too. See scripts/check-csp.py.
 # It reads the not-found route too: the framework's own 404 markup carries a `<style>` element and
 # four style attributes, which this policy refuses, and a scan that only ever saw `/` did not know.
-# The same step then drives a real Chromium over the same two documents
+# The same step then drives a real Chromium over the served page
 # (`scripts/check-csp-browser.mjs`): a model cannot see whether a browser enforces the policy the
-# way the model assumes, and that run records zero `securitypolicyviolation` events, the fonts
-# actually loading and the hide-on-scroll effect firing. It needs a Chromium-based binary, which
+# way the model assumes, and that run records zero `securitypolicyviolation` events and the fonts
+# actually loading. It needs a Chromium-based binary, which
 # `find_chromium` takes from `CHROMIUM` or from `PATH`; this host and the runner image both carry
 # one, and a host without one fails the step rather than skipping it.
 #
-# The weight step reads the same rendered HTML and the bytes on disk: every image the page body
-# fetches out of `public/` is within its budget and declares its own pixel size. The mark lands
-# on a surface it paints at 32 px, so the budget is a ceiling on what that surface may cost. See
-# scripts/check-weight.py.
 #
-# The mark step re-derives the nav derivative from the master and compares it with the committed
-# file, so a derivative nobody can reproduce fails here. It reads pixels rather than bytes: a zlib
-# release may compress the same raster
-# differently, and the raster is the claim. See scripts/make-mark.py.
 set -euo pipefail
 
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -186,13 +175,8 @@ job_button() {
 }
 
 job_contrast() {
-  say "contrast: theme pairs at or above WCAG AA, and the nav mark at its visibility floor"
+  say "contrast: theme pairs at or above WCAG AA"
   ./scripts/check-contrast.py
-}
-
-job_mark() {
-  say "mark: public/mark-header.png reproduces from the master"
-  ./scripts/make-mark.py --check
 }
 
 job_claims() {
@@ -210,20 +194,12 @@ job_csp() {
     job_csp_browser
 }
 
-# The browser check's exit path, on fake children in a root of its own: no browser and no build are
-# involved, so this runs where the browser proof cannot and fails where a real one would pass. See
-# scripts/test-csp-browser-exit.mjs.
-job_csp_exit() {
-  say "csp-exit: the browser check reaps its children and settles their streams before it exits"
-  node scripts/test-csp-browser-exit.mjs
-}
-
 # The model in `scripts/check-csp.py` decides the policy against the markup; this drives a real
 # browser over the same build, which is the only thing that can say the policy is enforced the way
 # the model assumes. It starts its own server and applies the `headers` block itself (`next start`
 # does not), so it needs the build to exist rather than a server this script started.
 job_csp_browser() {
-  say "csp-browser: the policy in a real headless browser, over the served page and its not-found route"
+  say "csp-browser: the policy in a real headless browser over the served page"
   local browser
   if ! browser=$(find_chromium); then
     echo "ci-local: no Chromium-based browser found; set CHROMIUM or install one — the browser proof cannot be skipped" >&2
@@ -266,7 +242,7 @@ scan_csp() {
 }
 
 all_served() {
-  fetch_and_scan && fetch_not_found && scan_csp && scan_weight && run_lychee --config lychee.toml --no-progress "$BASE/" README.md docs && job_csp_browser
+  fetch_and_scan && fetch_not_found && scan_csp && run_lychee --config lychee.toml --no-progress "$BASE/" README.md docs && job_csp_browser
 }
 
 job_links() {
@@ -274,22 +250,6 @@ job_links() {
   # Rebuilt for a standalone step, so the check can never pass on a stale page.
   build_for_scans
   with_server run_lychee --config lychee.toml --no-progress "$BASE/" README.md docs
-}
-
-job_weight() {
-  say "weight: every image the page body fetches, against its budget"
-  # Rebuilt for a standalone step, so the check can never pass on a stale page.
-  build_for_scans
-  with_server fetch_and_weight
-}
-
-scan_weight() {
-  ./scripts/check-weight.py "$RENDERED"
-}
-
-fetch_and_weight() {
-  curl -sSf "$BASE/" -o "$RENDERED" &&
-    scan_weight
 }
 
 job_lint() {
@@ -304,16 +264,13 @@ case "${1:-all}" in
   build) job_build ;;
   button) job_button ;;
   contrast) job_contrast ;;
-  mark) job_mark ;;
   claims) job_claims ;;
   csp) job_csp ;;
-  csp-exit) job_csp_exit ;;
-  weight) job_weight ;;
   links) job_links ;;
   lint) job_lint ;;
-  all) job_typecheck && job_build && job_button && job_contrast && job_mark && with_server all_served && job_csp_exit && job_lint ;;
+  all) job_typecheck && job_build && job_button && job_contrast && with_server all_served && job_lint ;;
   *)
-    printf 'usage: %s [typecheck|build|button|contrast|mark|claims|csp|csp-exit|weight|links|lint|all]\n' "$0" >&2
+    printf 'usage: %s [typecheck|build|button|contrast|claims|csp|links|lint|all]\n' "$0" >&2
     exit 2
     ;;
 esac

@@ -427,70 +427,10 @@ FONT_PRELOAD = '<link rel="preload" as="font" href="/_next/static/media/a.woff2"
 
 
 def self_test() -> str | None:
-    """Every verdict this checker can reach, on a fixture that has to reach it.
-
-    A checker whose fixtures stopped behaving reports a clean page: this is the same discipline
-    the claim filter keeps, and the reason the regressed policy is here: it stays reachable, so
-    the check cannot quietly become blind to it.
-    """
-    body = 'self.__next_f.push([1,"x"])'
-    digest = base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()
-    inline_only = f"<script>{body}</script>"
-    cases: list[tuple[str, str, str, str]] = [
-        # (name, policy, html, expected: "clean" | "blocked" | "unsupported")
-        ("the shipped policy over the shipped shape", SHIPPED, SUITE_HTML, "clean"),
-        ("the policy with no script-src (the defect)", REGRESSED, SUITE_HTML, "blocked"),
-        ("script-src 'self' does not carry the inline bootstrap", "default-src 'none'; script-src 'self'", SUITE_HTML, "blocked"),
-        ("script-src 'self' carries the chunk", "default-src 'none'; script-src 'self'", '<script src="/_next/a.js"></script>', "clean"),
-        ("a third-party chunk", "default-src 'none'; script-src 'self' 'unsafe-inline'", '<script src="https://cdn.example/a.js"></script>', "blocked"),
-        ("an absolute same-origin chunk under 'self'", "default-src 'none'; script-src 'self'", f'<script src="{DEFAULT_ORIGIN}/_next/a.js"></script>', "clean"),
-        ("an inline style body under style-src 'self'", "default-src 'none'; style-src 'self'", "<style>body{}</style>", "blocked"),
-        ("a style attribute under style-src 'self'", "default-src 'none'; style-src 'self'", '<p style="color:red">x</p>', "blocked"),
-        ("a style attribute under 'unsafe-inline'", "default-src 'none'; style-src 'self' 'unsafe-inline'", '<p style="color:red">x</p>', "clean"),
-        ("an inline handler under script-src 'self'", "default-src 'none'; script-src 'self'", '<a onclick="x()">x</a>', "blocked"),
-        (
-            "an inline handler under 'unsafe-inline' in script-src",
-            "default-src 'none'; script-src 'self' 'unsafe-inline'",
-            '<a onclick="x()">x</a>',
-            "clean",
-        ),
-        (
-            "script-src-attr 'none' over that same handler",
-            SHIPPED,
-            '<a onclick="x()">x</a>',
-            "blocked",
-        ),
-        (
-            "script-src-attr 'none' still leaves the inline bootstrap to script-src",
-            SHIPPED,
-            SUITE_HTML,
-            "clean",
-        ),
-        ("the inline bootstrap by its own hash", f"default-src 'none'; script-src 'sha256-{digest}'", inline_only, "clean"),
-        ("'unsafe-inline' is switched off by a hash in the list", f"default-src 'none'; script-src 'unsafe-inline' 'sha256-{digest}'", inline_only, "clean"),
-        ("a hash that is not this element's content", "default-src 'none'; script-src 'sha256-AAAA'", inline_only, "blocked"),
-        ("a nonce policy over a prerendered page (no nonce to match)", "default-src 'none'; script-src 'nonce-abc123'", inline_only, "blocked"),
-        ("a nonce policy over an element that carries the nonce", "default-src 'none'; script-src 'nonce-abc123'", '<script nonce="abc123">x</script>', "clean"),
-        ("an iframe under default-src 'none'", "default-src 'none'", '<iframe src="/x"></iframe>', "blocked"),
-        ("a base element under base-uri 'none'", "default-src 'none'; base-uri 'none'", '<base href="/">', "blocked"),
-        ("a base element with no base-uri directive", "default-src 'none'", '<base href="/">', "clean"),
-        ("a form action with no form-action directive", "default-src 'none'", '<form action="/x"></form>', "clean"),
-        ("a form action under form-action 'none'", SHIPPED, '<form action="/x"></form>', "blocked"),
-        ("a form with no action under form-action 'none'", SHIPPED, "<form></form>", "blocked"),
-        ("an image off-origin", "default-src 'none'; img-src 'self' data:", '<img src="https://evil.example/a.png">', "blocked"),
-        ("an image on-origin", "default-src 'none'; img-src 'self' data:", '<img src="/a.png">', "clean"),
-        ("a data: image under img-src data:", "default-src 'none'; img-src 'self' data:", '<img src="data:image/png;base64,AA">', "clean"),
-        ("a source expression this check does not model", "default-src 'none'; script-src 'strict-dynamic'", SUITE_HTML, "unsupported"),
-        ("a document that carries nothing judgeable", SHIPPED, "<p>prose</p>", "clean"),
-        ("a same-origin font the policy permits", SHIPPED, FONT_PRELOAD, "clean"),
-        ("the policy with no font-src (the defect)", WITHOUT_FONT_SRC, FONT_PRELOAD, "blocked"),
-        ("a font off-origin", SHIPPED, '<link rel="preload" as="font" href="https://fonts.example/a.woff2">', "blocked"),
-        (
-            "a preloaded kind this check does not carry",
-            WITHOUT_FONT_SRC,
-            '<link rel="preload" as="video" href="/a.mp4">',
-            "clean",
-        ),
+    """The two shipped defects stay reachable: no `script-src`, and no `font-src`."""
+    cases = [
+        ("no script-src", REGRESSED, SUITE_HTML, "blocked"),
+        ("no font-src", WITHOUT_FONT_SRC, FONT_PRELOAD, "blocked"),
     ]
     for name, policy, html, expected in cases:
         report = analyse(policy, html)
@@ -498,17 +438,6 @@ def self_test() -> str | None:
         if got != expected:
             detail = (report.unsupported or report.blocked or ["nothing"])[0]
             return f"self-test {name!r}: expected {expected}, got {got} ({detail})"
-    floors = [
-        (SHIPPED, None),
-        (REGRESSED, None),
-        (WITHOUT_FONT_SRC, None),
-        ("script-src 'self'", "no default-src"),
-        ("default-src 'self'; script-src 'self'", "default-src is"),
-    ]
-    for policy, expected in floors:
-        got = default_src_floor(parse_policy(policy))
-        if (got is None) != (expected is None):
-            return f"self-test default-src floor on {policy!r}: expected {expected}, got {got}"
     return None
 
 

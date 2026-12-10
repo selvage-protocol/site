@@ -2,9 +2,9 @@
 """Derives `public/mark-header.png` from the owner's master, `public/mark-transparent.png`.
 
 The nav bar paints the monogram at 30 CSS px, so the page fetches a 128×128 derivative of
-the 800×800 master instead of the master itself (`scripts/check-weight.py` holds that). This
-script is the producer, and `--check` is the pin: the gate re-derives the file and fails when the
-committed pixels are not what the master produces.
+the 800×800 master instead of the master itself. This
+script is the producer. Run it by hand to regenerate the derivative. `--check` derives in
+memory and fails when the committed pixels are not what the master produces, for manual use.
 
 The arithmetic, in the order the file is built in:
 
@@ -46,7 +46,7 @@ import zlib
 
 # The derivative's side in pixels. The one surface paints it at 30 CSS px (`h-[30px]` in
 # `components/site-header.tsx`), so this covers a device pixel ratio to 4 without any surface
-# upscaling it, and `scripts/check-weight.py` asserts the `<img>` declares the file's own size.
+# upscaling it.
 SIZE = 128
 
 # The tone curve: `out = round(255 × (in/255)^(1/MARK_GAMMA))`, the same shape as ImageMagick's
