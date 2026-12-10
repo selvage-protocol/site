@@ -37,6 +37,25 @@ import { CLIENTS, repositoryUrl } from "@/lib/clients";
     why the row stays a row. */
 const heroFacts = ["Sealed", "Specified", "Path-scoped", "No account"];
 
+/** One labelled command block per step, the prompt drawn in the gutter. */
+function CommandSteps({ steps }: { steps: readonly { label: string; command: string }[] }) {
+  return (
+    <div className="run-steps">
+      {steps.map((step) => (
+        <div className="command-group" key={step.label}>
+          <p className="command-label">{step.label}</p>
+          <div className="command">
+            <p className="command-line">
+              <span className="command-prompt">$ </span>
+              {step.command}
+            </p>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 type RoomCard = {
   lead: string;
   body: string;
@@ -336,37 +355,13 @@ export default function Home() {
                 server with TLS and deployment hardening.
               </p>
             </div>
-            <div className="run-steps">
-              {RUN_STEPS.map((step) => (
-                <div className="command-group" key={step.label}>
-                  <p className="command-label">{step.label}</p>
-                  <div className="command">
-                    <p className="command-line">
-                      <span className="command-prompt">$ </span>
-                      {step.command}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <CommandSteps steps={RUN_STEPS} />
             <h3 className="step-title teardown-title">When you&apos;re done</h3>
             <p className="spec-line">
               Stopping the containers ends their rooms. The startup commands use <code>--rm</code>,
               so Docker removes the containers when they stop. Then remove their network.
             </p>
-            <div className="run-steps">
-              {STOP_STEPS.map((step) => (
-                <div className="command-group" key={step.label}>
-                  <p className="command-label">{step.label}</p>
-                  <div className="command">
-                    <p className="command-line">
-                      <span className="command-prompt">$ </span>
-                      {step.command}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <CommandSteps steps={STOP_STEPS} />
           </section>
 
           <section id="clients" className="shell">
