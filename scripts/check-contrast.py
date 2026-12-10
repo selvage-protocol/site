@@ -341,6 +341,47 @@ def main() -> int:
     else:
         checks.append(("link vs body text, colour alone", link, fg, NON_TEXT_MIN))
 
+    # Two layout literals no contrast pair can see, each written twice in two files. The typed
+    # line's pieces sum to a column count the stylesheet repeats as its width, its steps and
+    # its caret travel; drift clips the reveal or strands the caret. The nav breakpoint is a
+    # Tailwind arbitrary value in the header component and a media query hiding the phone row
+    # here; drift leaves zero or two "Page" landmarks at some width. Both are read, not
+    # restated, and a mismatch is a failure like a pair below its floor.
+    try:
+        with open(
+            os.path.join(here, "..", "components", "typed-line.tsx"), encoding="utf-8"
+        ) as handle:
+            typed_tsx = handle.read()
+        with open(
+            os.path.join(here, "..", "components", "site-header.tsx"), encoding="utf-8"
+        ) as handle:
+            header_tsx = handle.read()
+    except OSError as exc:
+        print(f"check-contrast: cannot read a component the layout literals live in: {exc}", file=sys.stderr)
+        return 2
+    typed_len = sum(len(piece) for piece in re.findall(r'\{ text: "([^"]*)"', typed_tsx))
+    css_columns = {abs(int(n)) for n in re.findall(r"(?:width:|translate:)\s*(-?\d+)ch", css) if int(n) != 0} | {
+        int(n) for n in re.findall(r"steps\((\d+)\)", css) if n != "0"
+    }
+    header_breaks = set(re.findall(r"min-\[(\d+(?:\.\d+)?em)\]", header_tsx))
+    row_break = re.search(r"@media \(min-width: ([\d.]+em)\) \{\s*\.header-row", css)
+    layout_ok = True
+    if css_columns != {typed_len}:
+        print(
+            f"check-contrast: [FAIL] the typed line is {typed_len} columns in "
+            f"components/typed-line.tsx but style.css writes {sorted(css_columns)} as its "
+            "width, steps and caret travel"
+        )
+        layout_ok = False
+    if row_break is None or header_breaks != {row_break.group(1)}:
+        print(
+            f"check-contrast: [FAIL] the nav breakpoint is {sorted(header_breaks)} in "
+            f"components/site-header.tsx but style.css hides .header-row at "
+            f"{row_break.group(1) if row_break else 'no match'}"
+        )
+        layout_ok = False
+    if not layout_ok:
+        return 1
     failures = 0
     for name, a, b, minimum in checks:
         measured = ratio(a, b)

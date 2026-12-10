@@ -550,8 +550,8 @@ export default function Home() {
             <div className="foot-col">
               <h3 className="foot-h">This page</h3>
               <p className="foot-note">
-                No cookies, no tracking, no personal data: it prerenders to static
-                HTML and makes no third-party request. Run by the{" "}
+                No cookies and no personal data: it prerenders to static
+                HTML, and every request it makes goes to this origin. Run by the{" "}
                 <a href="https://github.com/selvage-protocol">selvage-protocol</a>{" "}
                 GitHub organisation, and the page itself is MIT OR Apache-2.0.
               </p>

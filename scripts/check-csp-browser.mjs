@@ -360,6 +360,28 @@ if (!reachable) {
   );
 }
 
+// 3b. a cross-origin request is refused (see 3 above). `connect-src` is decided only here: the model in
+// check-csp.py has no markup fetch to decide, so a policy permitting egress would pass it
+// clean. The page's own server under its other loopback name is a real second origin that
+// would answer absent the policy, so a landed request is the policy permitting egress and
+// not a name that resolves nowhere.
+const crossOrigin = `http://localhost:${PORT}/`;
+const crossReachable = await evaluate(
+  `fetch(${JSON.stringify(crossOrigin)}, { method: 'HEAD' }).then(() => true, () => false)`,
+);
+if (crossReachable) {
+  await failWithPage(
+    "a cross-origin request landed: connect-src permits egress to another origin, which " +
+      "the shipped policy ('self' only) must refuse",
+  );
+}
+const crossViolations = JSON.parse(await evaluate("JSON.stringify(window.__violations ?? null)"));
+if (!Array.isArray(crossViolations) || crossViolations.length === 0) {
+  await fail(
+    "a cross-origin request was refused without a securitypolicyviolation event: the " +
+      "refusal is not the policy deciding it",
+  );
+}
 // 4. the inline bootstrap ran, so the page's scripts executed
 const nextF = await evaluate("typeof window.__next_f");
 if (nextF !== "object") {
@@ -406,7 +428,7 @@ console.log(`check-csp-browser: ${version.Browser}, headless, ${where} served fr
   policy     : ${served}
   scripts    : ${scriptCounts.scripts} (${scriptCounts.external} external, ${scriptCounts.inline} inline), window.__next_f is an object
   fonts      : Geist and JetBrains Mono loaded and resolve, the body's family is ${fonts.body}
-  violations : 0 securitypolicyviolation events, 0 console refusals
+  violations : 0 securitypolicyviolation events, 0 console refusals from the page itself; 1 expected refusal of the synthetic cross-origin fetch
 This is a browser, not a model: what it cannot see is the deployed response headers, because
 only the host applies them, and what it sees that the model cannot is the fonts themselves.`);
 

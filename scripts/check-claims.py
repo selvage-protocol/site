@@ -88,6 +88,11 @@ RETIRED_DEMO_HOST = "selvage-demo.dontblameme.dev"
 
 DASHES = re.compile("[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]")
 
+# Invisible separators a phrase can hide behind: a soft hyphen or zero-width character between
+# two words is not whitespace and not punctuation a reader sees, so `normalise` deletes them
+# rather than splitting the phrase apart.
+INVISIBLE = re.compile("[\\u00ad\\u200b-\\u200d\\u2060\\ufeff]")
+
 # The page's happy path is a `docker run` a reader pastes, so the tag in it is a claim with an
 # artefact behind it: a wrong tag is `manifest unknown`, not a wording a phrase list can
 # enumerate. It is therefore a *required* claim, pinned once here and asserted twice: every
@@ -388,6 +393,12 @@ META_CONTENT = re.compile(r"\bcontent\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", re.IGNO
 # prose and are not read here: a URL is checked where it is a destination, not as a sentence.
 META_PROSE_KEYS = ("description",)
 META_PROSE_PREFIXES = ("og:", "twitter:")
+# Prose an element carries in an attribute a reader meets without the body text: image alt text,
+# accessible names, tooltips and prompt placeholders. Each value is its own stream below, the way
+# a `meta` content is.
+PROSE_ATTRIBUTE = re.compile(
+    r"\b(?:alt|aria-label|title|placeholder)\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", re.IGNORECASE
+)
 MANIFEST_TYPES = (
     "application/vnd.oci.image.index.v1+json",
     "application/vnd.docker.distribution.manifest.list.v2+json",
@@ -709,7 +720,27 @@ def check_retired_demo_reference(pages: list[Scanned]) -> int:
     return 1 if found else 0
 
 
-def normalise(text: str) -> tuple[str, list[int]]:
+def retired_demo_reference_fixture_problems() -> list[str]:
+    def scanned(raw: str) -> Scanned:
+        text, line_of = normalise(raw)
+        return Scanned("fixture.html", text, line_of, destinations(raw), raw, meta_streams(raw))
+
+    if not retired_demo_references(
+        scanned('<a href="https://selvage-demo.dontblameme.dev">Open a room</a>')
+    ):
+        return ["retired demo destination is not rejected"]
+    if not retired_demo_references(scanned("<p>Try selvage-demo.dontblameme.dev</p>")):
+        return ["retired demo host in prose is not rejected"]
+    if not retired_demo_references(
+        scanned('<meta name="description" content="Open a room at selvage-demo.dontblameme.dev">')
+    ):
+        return ["retired demo host in metadata prose is not rejected"]
+    if retired_demo_references(scanned('<a href="http://127.0.0.1:8080">Open a room</a>')):
+        return ["local page destination is rejected as a retired demo reference"]
+    return []
+
+
+def normalise(text: str, invisible: str = "") -> tuple[str, list[int]]:
     """The page's visible text, with the source line of every character.
 
     Comments, tags, scripts and styles are not rendered, so they are not claims: tags and
@@ -730,6 +761,7 @@ def normalise(text: str) -> tuple[str, list[int]]:
 
     def flush() -> None:
         segment = html.unescape("".join(word))
+        segment = INVISIBLE.sub(invisible, segment)
         segment = DASHES.sub("-", segment)
         segment = re.sub(r"\s+", " ", segment).strip()
         if segment:
@@ -826,6 +858,26 @@ def meta_streams(raw: str) -> list[tuple[str, list[int]]]:
         text, _ = normalise(html.unescape(content.group(1) or content.group(2) or ""))
         if text:
             line = raw.count("\n", 0, tag.start()) + 1
+            found.append((text, [line] * len(text)))
+    return found
+
+
+def attribute_streams(raw: str) -> list[tuple[str, list[int]]]:
+    """The prose elements carry in `alt`, `aria-label`, `title` and `placeholder` attributes.
+
+    A reader meets these without the body text moving: alt text on an image, the name an
+    accessible control announces, a tooltip, a prompt's placeholder. Tag stripping made them
+    invisible to the phrase scan, so a claim written only there passed. Each value is its own
+    stream, normalised on its own, at the line the attribute sits on.
+    """
+    found: list[tuple[str, list[int]]] = []
+    for match in PROSE_ATTRIBUTE.finditer(raw):
+        value = html.unescape(match.group(1) or match.group(2) or "")
+        if not value.strip():
+            continue
+        text, _ = normalise(value)
+        if text:
+            line = raw.count("\n", 0, match.start()) + 1
             found.append((text, [line] * len(text)))
     return found
 
@@ -2055,7 +2107,14 @@ def disclosure_region(page: Scanned) -> str:
     image half also fails on; this one names the absence rather than reporting four missing facts.
     """
     match = IMAGE_REFERENCE.search(page.text)
-    return page.text[match.start():] if match else ""
+    if match is None:
+        return ""
+    # Bounded below by the next section's heading: the panels under the command are the
+    # disclosure's place, and facts moved into the footer or a later section are not under
+    # the command a reader takes them with. No heading found means the region runs to the
+    # end of the page, as it did before the bound existed.
+    end = page.text.find("See it working", match.start())
+    return page.text[match.start() : end if end != -1 else len(page.text)]
 
 
 def first_page_stating(
@@ -2299,7 +2358,7 @@ def scan(targets: list[str]) -> int:
         with open(path, encoding="utf-8") as handle:
             raw = handle.read()
         text, line_of = normalise(raw)
-        prose = meta_streams(raw)
+        prose = meta_streams(raw) + attribute_streams(raw)
         scanned.append(
             Scanned(
                 path=path,
@@ -2310,9 +2369,18 @@ def scan(targets: list[str]) -> int:
                 prose=prose,
             )
         )
+        # The same page with invisible separators read as spaces: deleting them joins a
+        # split word back together, but a separator placed between two words joins them into
+        # one, which no spaced pattern matches. Both readings are scanned, and the second only
+        # when the page carries an invisible at all, so an honest page is not scanned twice.
+        spaced = None
+        if INVISIBLE.search(raw) or re.search(
+            r"&(?:shy|#0*8203|#0*8204|#0*8205|#0*8288|#0*65279);", raw, re.IGNORECASE
+        ):
+            spaced = normalise(raw, invisible=" ")
         where = os.path.relpath(path, root)
         for phrase, pattern, permits, voiding in compiled:
-            for stream, lines in [(text, line_of), *prose]:
+            for stream, lines in [(text, line_of), *([spaced] if spaced else []), *prose]:
                 for match in hits(pattern, permits, stream, voiding):
                     found_hits += 1
                     print(

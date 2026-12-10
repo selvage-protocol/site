@@ -14,6 +14,9 @@ directive that would govern it, following the fallback chains a browser follows
 style and handler attributes, images, the fonts the page preloads, `<base>` and the element
 kinds `default-src 'none'` blocks structurally (`iframe`, `object`, `embed`, media) are all in
 scope. The inventory it
+`connect-src` is not modelled here: no markup carries a fetch, so there is no subresource to
+decide, and a policy that permitted cross-origin egress would pass this model clean. The
+browser run decides it instead, with a synthetic cross-origin fetch that must be refused.
 prints on success is what makes the pass legible: how many external and inline scripts, which
 directive permitted them, and why.
 
@@ -441,6 +444,23 @@ def self_test() -> str | None:
     return None
 
 
+def live_origin(root: str) -> str | None:
+    """The origin `app/layout.tsx` publishes, read from the file that decides it.
+
+    `metadataBase`, the canonical link and `og:url` all derive from `LIVE_ORIGIN` there, and
+    this check's own `DEFAULT_ORIGIN` names the same origin by hand. Reading the layout file
+    is what holds the two copies together: `main` refuses when they disagree, and decides
+    `'self'` against the layout's origin rather than this file's copy.
+    """
+    try:
+        with open(os.path.join(root, "app", "layout.tsx"), encoding="utf-8") as handle:
+            source = handle.read()
+    except OSError:
+        return None
+    found = re.search(r'\bLIVE_ORIGIN\s*=\s*"([^"]+)"', source)
+    return found.group(1) if found else None
+
+
 def main(argv: list[str]) -> int:
     dead = self_test()
     if dead is not None:
@@ -462,6 +482,21 @@ def main(argv: list[str]) -> int:
         print(f"check-csp: {floor} ({policy_path})", file=sys.stderr)
         return 1
 
+    live = live_origin(root)
+    if live is None:
+        print(
+            "check-csp: app/layout.tsx carries no readable LIVE_ORIGIN; the origin 'self' "
+            "is decided against cannot be read, so this check cannot run",
+            file=sys.stderr,
+        )
+        return 2
+    if live != DEFAULT_ORIGIN:
+        print(
+            f"check-csp: app/layout.tsx publishes {live} but this check decides 'self' "
+            f"against {DEFAULT_ORIGIN}; the two copies of the origin have drifted apart",
+            file=sys.stderr,
+        )
+        return 1
     page = argv[1] if len(argv) > 1 else os.path.join(root, ".tmp", "rendered.html")
     try:
         with open(page, encoding="utf-8") as handle:
@@ -481,7 +516,18 @@ def main(argv: list[str]) -> int:
         )
         return 2
 
-    report = analyse(csp, html)
+    canonical = re.search(r'<link[^>]*rel="canonical"[^>]*href="([^"]+)"', html) or re.search(
+        r'<link[^>]*href="([^"]+)"[^>]*rel="canonical"', html
+    )
+    if canonical is not None and not canonical.group(1).startswith(live):
+        print(
+            f"check-csp: the canonical link names {canonical.group(1)}, which is not under "
+            f"the origin app/layout.tsx publishes ({live})",
+            file=sys.stderr,
+        )
+        return 1
+
+    report = analyse(csp, html, live)
     if report.unsupported:
         for line in report.unsupported:
             print(f"check-csp: {line}", file=sys.stderr)
