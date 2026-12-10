@@ -401,8 +401,11 @@ META_PROSE_PREFIXES = ("og:", "twitter:")
 # Prose an element carries in an attribute a reader meets without the body text: image alt text,
 # accessible names, tooltips and prompt placeholders. Each value is its own stream below, the way
 # a `meta` content is.
-PROSE_ATTRIBUTE = re.compile(
-    r"\s(?:alt|aria-label|title|placeholder)\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", re.IGNORECASE
+PROSE_ATTRIBUTE_NAMES = ("alt", "aria-label", "title", "placeholder")
+# One assignment at a time, quoted value consumed whole: the sequential parse `attribute_streams`
+# walks a tag with, so prose quoted inside another attribute's value stays that value's text.
+ATTRIBUTE_ASSIGNMENT = re.compile(
+    r"""([a-zA-Z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))"""
 )
 MANIFEST_TYPES = (
     "application/vnd.oci.image.index.v1+json",
@@ -833,7 +836,7 @@ def readings(value: str, line: int) -> list[tuple[str, list[int]]]:
     escaped = value.replace("<", "&lt;").replace(">", "&gt;")
     plain, _ = normalise(escaped)
     found = [(plain, [line] * len(plain))] if plain else []
-    if INVISIBLE.search(value):
+    if INVISIBLE.search(html.unescape(value)):
         spaced, _ = normalise(escaped, invisible=" ")
         if spaced and spaced != plain:
             found.append((spaced, [line] * len(spaced)))
@@ -859,7 +862,7 @@ def meta_streams(raw: str) -> list[tuple[str, list[int]]]:
         content = META_CONTENT.search(element)
         if content is None:
             continue
-        value = html.unescape(content.group(1) or content.group(2) or "")
+        value = content.group(1) or content.group(2) or ""
         line = raw.count("\n", 0, tag.start()) + 1
         found.extend(readings(value, line))
     return found
@@ -892,12 +895,29 @@ def attribute_streams(raw: str) -> list[tuple[str, list[int]]]:
     """
     found: list[tuple[str, list[int]]] = []
     cleaned = _without_comments_or_scripts(raw)
-    for match in PROSE_ATTRIBUTE.finditer(cleaned):
-        value = html.unescape(match.group(1) or match.group(2) or "")
-        if not value.strip():
-            continue
-        line = raw.count("\n", 0, match.start()) + 1
-        found.extend(readings(value, line))
+    # Actual start tags only, walked quote-aware: an `alt=` quoted inside another
+    # attribute's value is that value's text, not an attribute a reader meets.
+    at = 0
+    while at < len(cleaned):
+        lt = cleaned.find("<", at)
+        if lt == -1:
+            break
+        end = _tag_end(cleaned, lt)
+        if end == -1:
+            break
+        tag = cleaned[lt : end + 1]
+        if re.match(r"<\s*[a-zA-Z]", tag):
+            # Sequential parse: each quoted value is consumed whole, so an `alt=` quoted
+            # inside another attribute's value is never read as an attribute of its own.
+            for match in ATTRIBUTE_ASSIGNMENT.finditer(tag):
+                if match.group(1).lower() not in PROSE_ATTRIBUTE_NAMES:
+                    continue
+                value = match.group(2) or match.group(3) or match.group(4) or ""
+                if not value.strip():
+                    continue
+                line = cleaned.count("\n", 0, lt + match.start()) + 1
+                found.extend(readings(value, line))
+        at = end + 1
     return found
 
 
