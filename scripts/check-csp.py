@@ -450,8 +450,7 @@ def live_origin(root: str) -> str | None:
 
     `metadataBase`, the canonical link and `og:url` all derive from `LIVE_ORIGIN` there, and
     this check's own `DEFAULT_ORIGIN` names the same origin by hand. Reading the layout file
-    is what holds the two copies together: `main` refuses when they disagree, and decides
-    `'self'` against the layout's origin rather than this file's copy.
+    is what holds the two copies together: `main` compares the two and refuses on drift.
     """
     try:
         with open(os.path.join(root, "app", "layout.tsx"), encoding="utf-8") as handle:
@@ -520,9 +519,17 @@ def main(argv: list[str]) -> int:
     canonical = re.search(r'<link[^>]*rel="canonical"[^>]*href="([^"]+)"', html) or re.search(
         r'<link[^>]*href="([^"]+)"[^>]*rel="canonical"', html
     )
-    if canonical is not None and not canonical.group(1).startswith(live):
+    if canonical is None:
         print(
-            f"check-csp: the canonical link names {canonical.group(1)}, which is not under "
+            "check-csp: the page carries no canonical link; the origin app/layout.tsx "
+            f"publishes ({live}) has nothing to be compared against",
+            file=sys.stderr,
+        )
+        return 1
+    parsed = urlparse(canonical.group(1))
+    if f"{parsed.scheme}://{parsed.netloc}" != live:
+        print(
+            f"check-csp: the canonical link names {canonical.group(1)}, whose origin is not "
             f"the origin app/layout.tsx publishes ({live})",
             file=sys.stderr,
         )

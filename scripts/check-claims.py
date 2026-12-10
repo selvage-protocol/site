@@ -728,7 +728,10 @@ def check_retired_demo_reference(pages: list[Scanned]) -> int:
 def retired_demo_reference_fixture_problems() -> list[str]:
     def scanned(raw: str) -> Scanned:
         text, line_of = normalise(raw)
-        return Scanned("fixture.html", text, line_of, destinations(raw), raw, meta_streams(raw))
+        return Scanned(
+            "fixture.html", text, line_of, destinations(raw), raw,
+            meta_streams(raw) + attribute_streams(raw),
+        )
 
     if not retired_demo_references(
         scanned('<a href="https://selvage-demo.dontblameme.dev">Open a room</a>')
@@ -740,6 +743,10 @@ def retired_demo_reference_fixture_problems() -> list[str]:
         scanned('<meta name="description" content="Open a room at selvage-demo.dontblameme.dev">')
     ):
         return ["retired demo host in metadata prose is not rejected"]
+    if not retired_demo_references(
+        scanned('<img alt="Open a room at selvage-demo.dontblameme.dev">')
+    ):
+        return ["retired demo host in attribute prose is not rejected"]
     if retired_demo_references(scanned('<a href="http://127.0.0.1:8080">Open a room</a>')):
         return ["local page destination is rejected as a retired demo reference"]
     return []
@@ -2394,6 +2401,8 @@ def scan(targets: list[str]) -> int:
         spaced = None
         if INVISIBLE.search(html.unescape(raw)):
             spaced = normalise(raw, invisible=" ")
+            if spaced[0] == text:
+                spaced = None
         where = os.path.relpath(path, root)
         for phrase, pattern, permits, voiding in compiled:
             for stream, lines in [(text, line_of), *([spaced] if spaced else []), *prose]:

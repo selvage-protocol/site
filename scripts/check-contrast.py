@@ -370,7 +370,9 @@ def main() -> int:
         for found in (typed_width, caret_travel)
         if found is not None and int(found.group(1)) != 0
     } | {int(n) for n in typed_steps if n != "0"}
-    # The breakpoint on the row the media query hides: the `hidden … min-[<bp>]:flex` div.
+    # The breakpoint on the row the media query hides: the div the breakpoint turns from
+    # hidden into flex. (Spelled out: a bracketed arbitrary-value token in this comment is
+    # scanned by Tailwind as a class candidate and emitted as a rule.)
     hidden_row = re.search(r'hidden[^"]*min-\[(\d+(?:\.\d+)?em)\]:flex', header_tsx)
     header_breaks = {hidden_row.group(1)} if hidden_row else set()
     row_break = re.search(r"@media \(min-width: ([\d.]+em)\) \{\s*\.header-row", css)
