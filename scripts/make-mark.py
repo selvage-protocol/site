@@ -98,15 +98,20 @@ def ink_box(raster: bytes, width: int, height: int) -> tuple[int, int, int]:
     covers, centred on it, so the frame the derivative is made from carries the glyphs themselves
     and no more of the canvas than they need. A master with nothing drawn on it has no such square.
     """
+    # Alpha is every fourth byte. Stripping a row's alpha channel gives its first
+    # and last ink columns by length, in C, rather than testing every pixel here.
+    alpha = raster[3::4]
     left, top = width, height
     right = bottom = -1
-    for at in range(0, len(raster), 4):
-        if not raster[at + 3]:
+    for y in range(height):
+        row = alpha[y * width : (y + 1) * width]
+        lead = row.lstrip(b"\x00")
+        if not lead:
             continue
-        x = at // 4 % width
-        y = at // 4 // width
-        left, top = min(left, x), min(top, y)
-        right, bottom = max(right, x), max(bottom, y)
+        left = min(left, width - len(lead))
+        right = max(right, len(row.rstrip(b"\x00")) - 1)
+        top = min(top, y)
+        bottom = max(bottom, y)
     if right < 0:
         raise ValueError("it has no non-transparent pixel to crop to")
     ink_width, ink_height = right - left + 1, bottom - top + 1
