@@ -341,6 +341,63 @@ def main() -> int:
     else:
         checks.append(("link vs body text, colour alone", link, fg, NON_TEXT_MIN))
 
+    # Two layout literals no contrast pair can see, each written twice in two files. The typed
+    # line's pieces sum to a column count the stylesheet repeats as its width, its steps and
+    # its caret travel; drift clips the reveal or strands the caret. The nav breakpoint is a
+    # Tailwind arbitrary value in the header component and a media query hiding the phone row
+    # here; drift leaves zero or two "Page" landmarks at some width. Both are read, not
+    # restated, and a mismatch is a failure like a pair below its floor.
+    try:
+        with open(
+            os.path.join(here, "..", "components", "typed-line.tsx"), encoding="utf-8"
+        ) as handle:
+            typed_tsx = handle.read()
+        with open(
+            os.path.join(here, "..", "components", "site-header.tsx"), encoding="utf-8"
+        ) as handle:
+            header_tsx = handle.read()
+    except OSError as exc:
+        print(f"check-contrast: cannot read a component the layout literals live in: {exc}", file=sys.stderr)
+        return 2
+    typed_len = sum(len(piece) for piece in re.findall(r'\{ text: "([^"]*)"', typed_tsx))
+    # Scoped to the rules that carry the literals, so an unrelated `ch` width or `steps()`
+    # elsewhere in the stylesheet is not read as the typed line's column count.
+    typed_width = re.search(r"\.typed\s*\{[^}]*width:\s*(-?\d+)ch", css)
+    typed_steps = re.findall(r"(?:sv-type|sv-caret)\s[^;]*steps\((\d+)\)", css)
+    caret_travel = re.search(r"@keyframes sv-caret \{.*?translate:\s*(-?\d+)ch", css, re.DOTALL)
+    width_value = int(typed_width.group(1)) if typed_width is not None else None
+    caret_value = int(caret_travel.group(1)) if caret_travel is not None else None
+    steps_values = [int(n) for n in typed_steps]
+    # The breakpoint on the row the media query hides: the div the breakpoint turns from
+    # hidden into flex. (Spelled out: a bracketed arbitrary-value token in this comment is
+    # scanned by Tailwind as a class candidate and emitted as a rule.)
+    hidden_row = re.search(r'hidden[^"]*min-\[(\d+(?:\.\d+)?em)\]:flex', header_tsx)
+    header_breaks = {hidden_row.group(1)} if hidden_row else set()
+    row_break = re.search(r"@media \(min-width: ([\d.]+em)\) \{\s*\.header-row", css)
+    layout_ok = True
+    if (
+        typed_len == 0
+        or width_value != typed_len
+        or caret_value != -typed_len
+        or len(steps_values) != 2
+        or any(n != typed_len for n in steps_values)
+    ):
+        print(
+            f"check-contrast: [FAIL] the typed line is {typed_len} columns in "
+            f"components/typed-line.tsx but style.css writes width={width_value}, "
+            f"steps={steps_values}, caret travel={caret_value}; each must be present "
+            "and match, the caret travel with its sign"
+        )
+        layout_ok = False
+    if row_break is None or header_breaks != {row_break.group(1)}:
+        print(
+            f"check-contrast: [FAIL] the nav breakpoint is {sorted(header_breaks)} in "
+            f"components/site-header.tsx but style.css hides .header-row at "
+            f"{row_break.group(1) if row_break else 'no match'}"
+        )
+        layout_ok = False
+    if not layout_ok:
+        return 1
     failures = 0
     for name, a, b, minimum in checks:
         measured = ratio(a, b)

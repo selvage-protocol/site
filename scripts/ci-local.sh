@@ -223,9 +223,11 @@ job_csp_browser() {
 
 fetch_and_scan() {
   # Named rather than globbed: a scan that reaches no file reports a clean page, so reaching
-  # nothing is an error (exit 2) rather than a pass.
+  # nothing is an error (exit 2) rather than a pass. Both served documents are scanned: the
+  # not-found route is a page a reader can land on, so its wording is held to the same claims.
   curl -sSf "$BASE/" -o "$RENDERED" &&
-    ./scripts/check-claims.py "$RENDERED"
+    fetch_not_found &&
+    ./scripts/check-claims.py "$RENDERED" "$RENDERED_404"
 }
 
 fetch_and_csp() {
@@ -255,14 +257,14 @@ scan_csp() {
 }
 
 all_served() {
-  fetch_and_scan && fetch_not_found && scan_csp && run_lychee --config lychee.toml --no-progress "$BASE/" README.md docs && job_csp_browser
+  fetch_and_scan && fetch_not_found && scan_csp && run_lychee --config lychee.toml --no-progress --include-fragments "$BASE/" README.md docs && job_csp_browser
 }
 
 job_links() {
   say "links: lychee over the rendered page, the README and the docs tree"
   # Rebuilt for a standalone step, so the check can never pass on a stale page.
   build_for_scans
-  with_server run_lychee --config lychee.toml --no-progress "$BASE/" README.md docs
+  with_server run_lychee --config lychee.toml --no-progress --include-fragments "$BASE/" README.md docs
 }
 
 job_lint() {
