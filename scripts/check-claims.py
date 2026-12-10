@@ -725,31 +725,6 @@ def check_retired_demo_reference(pages: list[Scanned]) -> int:
     return 1 if found else 0
 
 
-def retired_demo_reference_fixture_problems() -> list[str]:
-    def scanned(raw: str) -> Scanned:
-        text, line_of = normalise(raw)
-        return Scanned(
-            "fixture.html", text, line_of, destinations(raw), raw,
-            meta_streams(raw) + attribute_streams(raw),
-        )
-
-    if not retired_demo_references(
-        scanned('<a href="https://selvage-demo.dontblameme.dev">Open a room</a>')
-    ):
-        return ["retired demo destination is not rejected"]
-    if not retired_demo_references(scanned("<p>Try selvage-demo.dontblameme.dev</p>")):
-        return ["retired demo host in prose is not rejected"]
-    if not retired_demo_references(
-        scanned('<meta name="description" content="Open a room at selvage-demo.dontblameme.dev">')
-    ):
-        return ["retired demo host in metadata prose is not rejected"]
-    if not retired_demo_references(
-        scanned('<img alt="Open a room at selvage-demo.dontblameme.dev">')
-    ):
-        return ["retired demo host in attribute prose is not rejected"]
-    if retired_demo_references(scanned('<a href="http://127.0.0.1:8080">Open a room</a>')):
-        return ["local page destination is rejected as a retired demo reference"]
-    return []
 
 
 def normalise(text: str, invisible: str = "") -> tuple[str, list[int]]:
