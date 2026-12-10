@@ -370,7 +370,7 @@ const crossReachable = await evaluate(
   `fetch(${JSON.stringify(crossOrigin)}, { method: 'HEAD' }).then(() => true, () => false)`,
 );
 if (crossReachable) {
-  await failWithPage(
+  await fail(
     "a cross-origin request landed: connect-src permits egress to another origin, which " +
       "the shipped policy ('self' only) must refuse",
   );

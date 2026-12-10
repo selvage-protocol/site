@@ -402,7 +402,7 @@ META_PROSE_PREFIXES = ("og:", "twitter:")
 # accessible names, tooltips and prompt placeholders. Each value is its own stream below, the way
 # a `meta` content is.
 PROSE_ATTRIBUTE = re.compile(
-    r"\b(?:alt|aria-label|title|placeholder)\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", re.IGNORECASE
+    r"\s(?:alt|aria-label|title|placeholder)\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", re.IGNORECASE
 )
 MANIFEST_TYPES = (
     "application/vnd.oci.image.index.v1+json",
@@ -830,10 +830,11 @@ def readings(value: str, line: int) -> list[tuple[str, list[int]]]:
     apart. A value carrying either is scanned both ways, because a separator placed inside a
     word and one placed between words are different evasions of the same phrase.
     """
-    plain, _ = normalise(value)
+    escaped = value.replace("<", "&lt;").replace(">", "&gt;")
+    plain, _ = normalise(escaped)
     found = [(plain, [line] * len(plain))] if plain else []
     if INVISIBLE.search(value):
-        spaced, _ = normalise(value, invisible=" ")
+        spaced, _ = normalise(escaped, invisible=" ")
         if spaced and spaced != plain:
             found.append((spaced, [line] * len(spaced)))
     return found
@@ -864,6 +865,23 @@ def meta_streams(raw: str) -> list[tuple[str, list[int]]]:
     return found
 
 
+def _without_comments_or_scripts(raw: str) -> str:
+    """`raw` with comments and script/style bodies blanked, newlines kept.
+
+    Attribute prose is read out of real elements only: a regex over the whole page also
+    matches an `alt=` quoted inside a comment or a script string, where no reader meets it
+    as an attribute. Blanking (rather than cutting) keeps every line number honest.
+    """
+
+    def blank(match: re.Match[str]) -> str:
+        return "".join("\n" if char == "\n" else " " for char in match.group(0))
+
+    out = re.sub(r"<!--.*?-->", blank, raw, flags=re.DOTALL)
+    return re.sub(
+        r"<(script|style)\b[^>]*>.*?</\1\s*>", blank, out, flags=re.DOTALL | re.IGNORECASE
+    )
+
+
 def attribute_streams(raw: str) -> list[tuple[str, list[int]]]:
     """The prose elements carry in `alt`, `aria-label`, `title` and `placeholder` attributes.
 
@@ -873,7 +891,8 @@ def attribute_streams(raw: str) -> list[tuple[str, list[int]]]:
     stream, normalised on its own, at the line the attribute sits on.
     """
     found: list[tuple[str, list[int]]] = []
-    for match in PROSE_ATTRIBUTE.finditer(raw):
+    cleaned = _without_comments_or_scripts(raw)
+    for match in PROSE_ATTRIBUTE.finditer(cleaned):
         value = html.unescape(match.group(1) or match.group(2) or "")
         if not value.strip():
             continue
@@ -2354,6 +2373,7 @@ def scan(targets: list[str]) -> int:
 
     found_hits = 0
     scanned: list[Scanned] = []
+    spaced_scanned: list[Scanned] = []
     for path in paths:
         with open(path, encoding="utf-8") as handle:
             raw = handle.read()
@@ -2378,6 +2398,19 @@ def scan(targets: list[str]) -> int:
             spaced = normalise(raw, invisible=" ")
             if spaced[0] == text:
                 spaced = None
+        if spaced is not None:
+            # The registry check reads stored page text, so the spaced reading goes to it as
+            # its own page: a separator between two words is the word boundary it looks for.
+            spaced_scanned.append(
+                Scanned(
+                    path=path,
+                    text=spaced[0],
+                    line_of=spaced[1],
+                    destinations=destinations(raw),
+                    raw=raw,
+                    prose=prose,
+                )
+            )
         where = os.path.relpath(path, root)
         for phrase, pattern, permits, voiding in compiled:
             for stream, lines in [(text, line_of), *([spaced] if spaced else []), *prose]:
@@ -2405,7 +2438,7 @@ def scan(targets: list[str]) -> int:
         check_registry_words,
         check_hosted_row,
     ):
-        status = check(scanned)
+        status = check(scanned + spaced_scanned) if check is check_registry_words else check(scanned)
         if status != 0:
             return status
 

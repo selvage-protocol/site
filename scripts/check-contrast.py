@@ -365,11 +365,9 @@ def main() -> int:
     typed_width = re.search(r"\.typed\s*\{[^}]*width:\s*(-?\d+)ch", css)
     typed_steps = re.findall(r"(?:sv-type|sv-caret)\s[^;]*steps\((\d+)\)", css)
     caret_travel = re.search(r"@keyframes sv-caret \{.*?translate:\s*(-?\d+)ch", css, re.DOTALL)
-    css_columns = {
-        abs(int(found.group(1)))
-        for found in (typed_width, caret_travel)
-        if found is not None and int(found.group(1)) != 0
-    } | {int(n) for n in typed_steps if n != "0"}
+    width_value = int(typed_width.group(1)) if typed_width is not None else None
+    caret_value = int(caret_travel.group(1)) if caret_travel is not None else None
+    steps_values = [int(n) for n in typed_steps]
     # The breakpoint on the row the media query hides: the div the breakpoint turns from
     # hidden into flex. (Spelled out: a bracketed arbitrary-value token in this comment is
     # scanned by Tailwind as a class candidate and emitted as a rule.)
@@ -377,11 +375,18 @@ def main() -> int:
     header_breaks = {hidden_row.group(1)} if hidden_row else set()
     row_break = re.search(r"@media \(min-width: ([\d.]+em)\) \{\s*\.header-row", css)
     layout_ok = True
-    if css_columns != {typed_len}:
+    if (
+        typed_len == 0
+        or width_value != typed_len
+        or caret_value != -typed_len
+        or len(steps_values) != 2
+        or any(n != typed_len for n in steps_values)
+    ):
         print(
             f"check-contrast: [FAIL] the typed line is {typed_len} columns in "
-            f"components/typed-line.tsx but style.css writes {sorted(css_columns)} as its "
-            "width, steps and caret travel"
+            f"components/typed-line.tsx but style.css writes width={width_value}, "
+            f"steps={steps_values}, caret travel={caret_value}; each must be present "
+            "and match, the caret travel with its sign"
         )
         layout_ok = False
     if row_break is None or header_breaks != {row_break.group(1)}:

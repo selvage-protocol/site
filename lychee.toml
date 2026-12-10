@@ -6,7 +6,7 @@
 # it says that on purpose rather than by default, and keeps the address a link a
 # person can write to.
 #
-# `^http://127\.0\.0\.1:` is the address the Run section tells a reader to open:
+# `^http://127\.0\.0\.1:8080` is the address the Run section tells a reader to open:
 # the page container those three commands start on the reader's own machine. It
 # answers on their loopback or nowhere at all, so a check that could only pass
 # with that server already running would fail every time. The address is still
@@ -28,4 +28,4 @@
 # page added to the tree is covered by the next run. A relative link in the tree resolves
 # against the file that carries it, which is how `../vercel.json` from `docs/` reads as
 # the repository file the page is describing.
-exclude = ["^mailto:", "^http://127\\.0\\.0\\.1:"]
+exclude = ["^mailto:", "^http://127\\.0\\.0\\.1:8080($|/)"]
